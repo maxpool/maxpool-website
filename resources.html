@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maxpool — Production AI Engineering</title>
+    <meta name="description" content="Battle-tested techniques for building production AI systems">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #000000;
+            --bg-card: #0c0c0c;
+            --bg-card-hover: #141414;
+            --border: #222222;
+            --text: #ffffff;
+            --text-secondary: #999999;
+            --text-muted: #666666;
+            --font-sans: 'Inter', -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background: var(--bg);
+            color: var(--text);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Noise overlay */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+            opacity: 0.02;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Main layout */
+        .container {
+            display: grid;
+            grid-template-columns: 40% 60%;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* ═══════════════════════════════════════
+           LEFT PANEL - Brand & CTA
+           ═══════════════════════════════════════ */
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 60px 80px;
+            position: relative;
+            border-right: 1px solid var(--border);
+            background: linear-gradient(135deg, var(--bg) 0%, #050505 100%);
+        }
+
+        /* Ambient glow behind content */
+        .left-panel::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(255,255,255,0.02) 0%, transparent 70%);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        .logo {
+            margin-bottom: 48px;
+            opacity: 0;
+            animation: fadeIn 0.8s ease forwards 0.2s;
+        }
+
+        .logo img {
+            height: 80px;
+            width: auto;
+            border-radius: 12px;
+        }
+
+        .headline {
+            margin-bottom: 48px;
+        }
+
+        .headline-line {
+            display: block;
+            font-size: clamp(64px, 7vw, 100px);
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: -0.04em;
+            overflow: hidden;
+        }
+
+        .headline-line span {
+            display: inline-block;
+            transform: translateY(100%);
+            animation: slideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .headline-line:nth-child(1) span { animation-delay: 0.3s; }
+        .headline-line:nth-child(2) span { animation-delay: 0.4s; }
+        .headline-line:nth-child(3) span { animation-delay: 0.5s; color: var(--text-muted); }
+
+        .tagline {
+            font-size: 22px;
+            color: var(--text-secondary);
+            margin-bottom: 56px;
+            max-width: 440px;
+            line-height: 1.5;
+            opacity: 0;
+            animation: fadeIn 0.8s ease forwards 0.8s;
+        }
+
+        /* Animated CTA Button */
+        .cta-wrapper {
+            position: relative;
+            display: inline-flex;
+            width: fit-content;
+            margin-bottom: 48px;
+            opacity: 0;
+            animation: fadeIn 0.8s ease forwards 0.9s;
+        }
+
+        .cta {
+            display: inline-flex;
+            align-items: center;
+            gap: 16px;
+            padding: 22px 44px;
+            background: transparent;
+            color: var(--text);
+            font-size: 18px;
+            font-weight: 600;
+            text-decoration: none;
+            border-radius: 50px;
+            position: relative;
+            z-index: 1;
+            transition: color 0.4s, transform 0.3s;
+            white-space: nowrap;
+        }
+
+        .cta:hover {
+            color: #000;
+            transform: scale(1.02);
+        }
+
+        .cta svg {
+            width: 22px;
+            height: 22px;
+            transition: transform 0.4s;
+        }
+
+        .cta:hover svg {
+            transform: translateX(4px);
+        }
+
+        /* Rotating gradient border */
+        .cta-border {
+            position: absolute;
+            inset: 0;
+            border-radius: 50px;
+            padding: 2px;
+            background: conic-gradient(from var(--angle, 0deg), #333, #fff, #333, #fff, #333);
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            animation: rotate 3s linear infinite;
+        }
+
+        @property --angle {
+            syntax: '<angle>';
+            initial-value: 0deg;
+            inherits: false;
+        }
+
+        @keyframes rotate {
+            to { --angle: 360deg; }
+        }
+
+        /* Button fill on hover */
+        .cta-fill {
+            position: absolute;
+            inset: 2px;
+            border-radius: 48px;
+            background: #fff;
+            transform: scale(0);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .cta-wrapper:hover .cta-fill {
+            transform: scale(1);
+        }
+
+        /* Stats */
+        .stats {
+            display: flex;
+            gap: 40px;
+            opacity: 0;
+            animation: fadeIn 0.8s ease forwards 1.1s;
+        }
+
+        .stat {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .stat-value {
+            font-family: var(--font-mono);
+            font-size: 40px;
+            font-weight: 700;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        /* ═══════════════════════════════════════
+           RIGHT PANEL - Resources Grid
+           ═══════════════════════════════════════ */
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 48px;
+            position: relative;
+            overflow: hidden;
+            gap: 24px;
+        }
+
+        /* Year in Review Banner */
+        .year-banner {
+            width: 100%;
+            max-width: 1000px;
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.12) 0%, rgba(6, 182, 212, 0.12) 50%, rgba(34, 197, 94, 0.08) 100%);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 16px;
+            padding: 20px 32px;
+            text-decoration: none;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            opacity: 0;
+            transform: translateY(-10px);
+            animation: bannerIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards 0.2s;
+        }
+
+        @keyframes bannerIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .year-banner::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(400px circle at var(--mx, 50%) var(--my, 50%), rgba(59, 130, 246, 0.15), transparent 40%);
+            opacity: 0;
+            transition: opacity 0.4s;
+            pointer-events: none;
+        }
+
+        .year-banner:hover::before {
+            opacity: 1;
+        }
+
+        .year-banner:hover {
+            border-color: rgba(59, 130, 246, 0.5);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(59, 130, 246, 0.15);
+        }
+
+        .year-banner-content {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .year-badge {
+            background: linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%);
+            color: white;
+            font-family: var(--font-mono);
+            font-size: 13px;
+            font-weight: 700;
+            padding: 6px 12px;
+            border-radius: 6px;
+            letter-spacing: 0.05em;
+            white-space: nowrap;
+        }
+
+        .year-banner-text h3 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 2px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .year-banner-text p {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .year-banner-arrow {
+            width: 24px;
+            height: 24px;
+            color: var(--text-secondary);
+            transition: transform 0.3s, color 0.3s;
+            flex-shrink: 0;
+        }
+
+        .year-banner:hover .year-banner-arrow {
+            transform: translateX(4px);
+            color: #3b82f6;
+        }
+
+        /* Subtle gradient */
+        .right-panel::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse 80% 60% at 70% 40%, rgba(255,255,255,0.015), transparent);
+            pointer-events: none;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 20px;
+            width: 100%;
+            max-width: 1000px;
+            height: auto;
+            aspect-ratio: 3 / 2;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid #ffffff;
+            border-radius: 20px;
+            padding: 36px 32px;
+            text-decoration: none;
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            opacity: 0;
+            transform: translateY(20px);
+            animation: cardIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .card:nth-child(1) { animation-delay: 0.3s; }
+        .card:nth-child(2) { animation-delay: 0.4s; }
+        .card:nth-child(3) { animation-delay: 0.5s; }
+        .card:nth-child(4) { animation-delay: 0.6s; }
+        .card:nth-child(5) { animation-delay: 0.7s; }
+        .card:nth-child(6) { animation-delay: 0.8s; }
+
+        @keyframes cardIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Mouse glow effect */
+        .card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,0.08), transparent 40%);
+            opacity: 0;
+            transition: opacity 0.4s;
+            pointer-events: none;
+        }
+
+        .card:hover::before {
+            opacity: 1;
+        }
+
+        .card:hover {
+            background: var(--bg-card-hover);
+            border-color: #ffffff;
+            transform: translateY(-4px);
+            box-shadow: 0 16px 32px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+
+        .card-number {
+            font-family: var(--font-mono);
+            font-size: 15px;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: color 0.3s;
+        }
+
+        .card:hover .card-title {
+            color: #fff;
+        }
+
+        .card-title svg {
+            width: 22px;
+            height: 22px;
+            opacity: 0;
+            transform: translate(-4px, 4px);
+            transition: all 0.3s;
+            flex-shrink: 0;
+        }
+
+        .card:hover .card-title svg {
+            opacity: 0.7;
+            transform: translate(0, 0);
+        }
+
+        .card-desc {
+            font-size: 17px;
+            color: var(--text-secondary);
+            line-height: 1.5;
+            margin-top: auto;
+        }
+
+        /* ═══════════════════════════════════════
+           ANIMATIONS
+           ═══════════════════════════════════════ */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        /* ═══════════════════════════════════════
+           RESPONSIVE
+           ═══════════════════════════════════════ */
+        @media (max-width: 1100px) {
+            .container {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+                height: auto;
+                min-height: 100vh;
+            }
+
+            .left-panel {
+                padding: 40px 32px;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+
+            .headline-line {
+                font-size: 36px;
+            }
+
+            .right-panel {
+                padding: 32px;
+            }
+
+            .grid {
+                max-width: 100%;
+                aspect-ratio: auto;
+            }
+
+            html, body {
+                overflow: auto;
+            }
+        }
+
+        @media (max-width: 700px) {
+            .grid {
+                grid-template-columns: repeat(2, 1fr);
+                grid-template-rows: repeat(3, 1fr);
+            }
+
+            .stats {
+                gap: 24px;
+            }
+
+            .stat-value {
+                font-size: 20px;
+            }
+        }
+
+        @media (max-width: 500px) {
+            .left-panel {
+                padding: 32px 20px;
+            }
+
+            .headline-line {
+                font-size: 28px;
+            }
+
+            .grid {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto;
+                gap: 12px;
+            }
+
+            .card {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <!-- LEFT PANEL -->
+        <div class="left-panel">
+            <div class="logo">
+                <img src="images/maxpool_logo_color.jpeg" alt="Maxpool">
+            </div>
+
+            <h1 class="headline">
+                <span class="headline-line"><span>Ship</span></span>
+                <span class="headline-line"><span>reliable</span></span>
+                <span class="headline-line"><span>AI systems</span></span>
+            </h1>
+
+            <p class="tagline">Battle-tested patterns from engineers building production AI at scale.</p>
+
+            <div class="cta-wrapper">
+                <div class="cta-border"></div>
+                <div class="cta-fill"></div>
+                <a href="https://join.maxpool.dev" target="_blank" class="cta">
+                    <span>Join the Maxpool community</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M5 12h14M12 5l7 7-7 7"/>
+                    </svg>
+                </a>
+            </div>
+
+            <div class="stats">
+                <div class="stat">
+                    <span class="stat-value" data-target="500">0</span>
+                    <span class="stat-label">Engineers</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value" data-target="100">0</span>
+                    <span class="stat-label">Papers</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value" data-target="25">0</span>
+                    <span class="stat-label">Guides</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL -->
+        <div class="right-panel">
+            <!-- Year in Review Banner -->
+            <a href="./" class="year-banner" id="yearBanner">
+                <div class="year-banner-content">
+                    <span class="year-badge">✨ NEW</span>
+                    <div class="year-banner-text">
+                        <h3>2026 Year in Review</h3>
+                        <p>8,197 messages • 197 contributors • the technical year, the model year and the film</p>
+                    </div>
+                </div>
+                <svg class="year-banner-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M5 12h14M12 5l7 7-7 7"/>
+                </svg>
+            </a>
+
+            <div class="grid" id="grid">
+                <a href="research-papers/" class="card">
+                    <span class="card-number">01</span>
+                    <h3 class="card-title">
+                        Research Papers
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M7 17L17 7M17 7H7M17 7V17"/>
+                        </svg>
+                    </h3>
+                    <p class="card-desc">100+ curated papers with implementation insights</p>
+                </a>
+
+                <a href="agent/" class="card">
+                    <span class="card-number">02</span>
+                    <h3 class="card-title">
+                        Agent Reliability
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M7 17L17 7M17 7H7M17 7V17"/>
+                        </svg>
+                    </h3>
+                    <p class="card-desc">25+ methods for consistent agents</p>
+                </a>
+
+                <a href="rag/" class="card">
+                    <span class="card-number">03</span>
+                    <h3 class="card-title">
+                        RAG Patterns
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M7 17L17 7M17 7H7M17 7V17"/>
+                        </svg>
+                    </h3>
+                    <p class="card-desc">Basic to multi-hop architectures</p>
+                </a>
+
+                <a href="agent-architecture/vector-db/" class="card">
+                    <span class="card-number">04</span>
+                    <h3 class="card-title">
+                        Vector DBs
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M7 17L17 7M17 7H7M17 7V17"/>
+                        </svg>
+                    </h3>
+                    <p class="card-desc">Benchmarks and scaling patterns</p>
+                </a>
+
+                <a href="frameworks/" class="card">
+                    <span class="card-number">05</span>
+                    <h3 class="card-title">
+                        Frameworks
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M7 17L17 7M17 7H7M17 7V17"/>
+                        </svg>
+                    </h3>
+                    <p class="card-desc">50+ agent frameworks compared</p>
+                </a>
+
+                <a href="career/" class="card">
+                    <span class="card-number">06</span>
+                    <h3 class="card-title">
+                        AI Careers
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M7 17L17 7M17 7H7M17 7V17"/>
+                        </svg>
+                    </h3>
+                    <p class="card-desc">Career roadmaps for AI engineers</p>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Counter animation
+        function animateCounter(el, target) {
+            const duration = 2000;
+            const start = performance.now();
+
+            function update(now) {
+                const elapsed = now - start;
+                const progress = Math.min(elapsed / duration, 1);
+                const eased = 1 - Math.pow(1 - progress, 4);
+                const value = Math.floor(eased * target);
+                el.textContent = value + (target >= 100 ? '+' : '+');
+
+                if (progress < 1) {
+                    requestAnimationFrame(update);
+                }
+            }
+            requestAnimationFrame(update);
+        }
+
+        // Start counters after delay
+        setTimeout(() => {
+            document.querySelectorAll('.stat-value').forEach(el => {
+                const target = parseInt(el.dataset.target);
+                animateCounter(el, target);
+            });
+        }, 1200);
+
+        // Mouse tracking for card glow
+        const grid = document.getElementById('grid');
+        grid.addEventListener('mousemove', (e) => {
+            document.querySelectorAll('.card').forEach(card => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                card.style.setProperty('--mx', `${x}px`);
+                card.style.setProperty('--my', `${y}px`);
+            });
+        });
+
+        // Mouse tracking for year banner glow
+        const yearBanner = document.getElementById('yearBanner');
+        yearBanner.addEventListener('mousemove', (e) => {
+            const rect = yearBanner.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            yearBanner.style.setProperty('--mx', `${x}px`);
+            yearBanner.style.setProperty('--my', `${y}px`);
+        });
+    </script>
+</body>
+
+</html>

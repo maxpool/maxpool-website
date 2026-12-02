@@ -1,732 +1,621 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Maxpool — Production AI Engineering</title>
-    <meta name="description" content="Battle-tested techniques for building production AI systems">
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-
-    <style>
-        :root {
-            --bg: #000000;
-            --bg-card: #0c0c0c;
-            --bg-card-hover: #141414;
-            --border: #222222;
-            --text: #ffffff;
-            --text-secondary: #999999;
-            --text-muted: #666666;
-            --font-sans: 'Inter', -apple-system, sans-serif;
-            --font-mono: 'JetBrains Mono', monospace;
-        }
-
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        html, body {
-            height: 100%;
-            overflow: hidden;
-        }
-
-        body {
-            font-family: var(--font-sans);
-            background: var(--bg);
-            color: var(--text);
-            -webkit-font-smoothing: antialiased;
-        }
-
-        /* Noise overlay */
-        body::before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-            opacity: 0.02;
-            pointer-events: none;
-            z-index: 100;
-        }
-
-        /* Main layout */
-        .container {
-            display: grid;
-            grid-template-columns: 40% 60%;
-            height: 100vh;
-            width: 100vw;
-        }
-
-        /* ═══════════════════════════════════════
-           LEFT PANEL - Brand & CTA
-           ═══════════════════════════════════════ */
-        .left-panel {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            padding: 60px 80px;
-            position: relative;
-            border-right: 1px solid var(--border);
-            background: linear-gradient(135deg, var(--bg) 0%, #050505 100%);
-        }
-
-        /* Ambient glow behind content */
-        .left-panel::before {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 400px;
-            height: 400px;
-            background: radial-gradient(circle, rgba(255,255,255,0.02) 0%, transparent 70%);
-            transform: translate(-50%, -50%);
-            pointer-events: none;
-        }
-
-        .logo {
-            margin-bottom: 48px;
-            opacity: 0;
-            animation: fadeIn 0.8s ease forwards 0.2s;
-        }
-
-        .logo img {
-            height: 80px;
-            width: auto;
-            border-radius: 12px;
-        }
-
-        .headline {
-            margin-bottom: 48px;
-        }
-
-        .headline-line {
-            display: block;
-            font-size: clamp(64px, 7vw, 100px);
-            font-weight: 800;
-            line-height: 1;
-            letter-spacing: -0.04em;
-            overflow: hidden;
-        }
-
-        .headline-line span {
-            display: inline-block;
-            transform: translateY(100%);
-            animation: slideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-
-        .headline-line:nth-child(1) span { animation-delay: 0.3s; }
-        .headline-line:nth-child(2) span { animation-delay: 0.4s; }
-        .headline-line:nth-child(3) span { animation-delay: 0.5s; color: var(--text-muted); }
-
-        .tagline {
-            font-size: 22px;
-            color: var(--text-secondary);
-            margin-bottom: 56px;
-            max-width: 440px;
-            line-height: 1.5;
-            opacity: 0;
-            animation: fadeIn 0.8s ease forwards 0.8s;
-        }
-
-        /* Animated CTA Button */
-        .cta-wrapper {
-            position: relative;
-            display: inline-flex;
-            width: fit-content;
-            margin-bottom: 48px;
-            opacity: 0;
-            animation: fadeIn 0.8s ease forwards 0.9s;
-        }
-
-        .cta {
-            display: inline-flex;
-            align-items: center;
-            gap: 16px;
-            padding: 22px 44px;
-            background: transparent;
-            color: var(--text);
-            font-size: 18px;
-            font-weight: 600;
-            text-decoration: none;
-            border-radius: 50px;
-            position: relative;
-            z-index: 1;
-            transition: color 0.4s, transform 0.3s;
-            white-space: nowrap;
-        }
-
-        .cta:hover {
-            color: #000;
-            transform: scale(1.02);
-        }
-
-        .cta svg {
-            width: 22px;
-            height: 22px;
-            transition: transform 0.4s;
-        }
-
-        .cta:hover svg {
-            transform: translateX(4px);
-        }
-
-        /* Rotating gradient border */
-        .cta-border {
-            position: absolute;
-            inset: 0;
-            border-radius: 50px;
-            padding: 2px;
-            background: conic-gradient(from var(--angle, 0deg), #333, #fff, #333, #fff, #333);
-            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-            mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-            -webkit-mask-composite: xor;
-            mask-composite: exclude;
-            animation: rotate 3s linear infinite;
-        }
-
-        @property --angle {
-            syntax: '<angle>';
-            initial-value: 0deg;
-            inherits: false;
-        }
-
-        @keyframes rotate {
-            to { --angle: 360deg; }
-        }
-
-        /* Button fill on hover */
-        .cta-fill {
-            position: absolute;
-            inset: 2px;
-            border-radius: 48px;
-            background: #fff;
-            transform: scale(0);
-            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        .cta-wrapper:hover .cta-fill {
-            transform: scale(1);
-        }
-
-        /* Stats */
-        .stats {
-            display: flex;
-            gap: 40px;
-            opacity: 0;
-            animation: fadeIn 0.8s ease forwards 1.1s;
-        }
-
-        .stat {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .stat-value {
-            font-family: var(--font-mono);
-            font-size: 40px;
-            font-weight: 700;
-        }
-
-        .stat-label {
-            font-size: 14px;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-        }
-
-        /* ═══════════════════════════════════════
-           RIGHT PANEL - Resources Grid
-           ═══════════════════════════════════════ */
-        .right-panel {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 48px;
-            position: relative;
-            overflow: hidden;
-            gap: 24px;
-        }
-
-        /* Year in Review Banner */
-        .year-banner {
-            width: 100%;
-            max-width: 1000px;
-            background: linear-gradient(135deg, rgba(59, 130, 246, 0.12) 0%, rgba(6, 182, 212, 0.12) 50%, rgba(34, 197, 94, 0.08) 100%);
-            border: 1px solid rgba(59, 130, 246, 0.3);
-            border-radius: 16px;
-            padding: 20px 32px;
-            text-decoration: none;
-            color: var(--text);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            position: relative;
-            overflow: hidden;
-            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-            opacity: 0;
-            transform: translateY(-10px);
-            animation: bannerIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards 0.2s;
-        }
-
-        @keyframes bannerIn {
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .year-banner::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: radial-gradient(400px circle at var(--mx, 50%) var(--my, 50%), rgba(59, 130, 246, 0.15), transparent 40%);
-            opacity: 0;
-            transition: opacity 0.4s;
-            pointer-events: none;
-        }
-
-        .year-banner:hover::before {
-            opacity: 1;
-        }
-
-        .year-banner:hover {
-            border-color: rgba(59, 130, 246, 0.5);
-            transform: translateY(-2px);
-            box-shadow: 0 8px 32px rgba(59, 130, 246, 0.15);
-        }
-
-        .year-banner-content {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-        }
-
-        .year-badge {
-            background: linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%);
-            color: white;
-            font-family: var(--font-mono);
-            font-size: 13px;
-            font-weight: 700;
-            padding: 6px 12px;
-            border-radius: 6px;
-            letter-spacing: 0.05em;
-            white-space: nowrap;
-        }
-
-        .year-banner-text h3 {
-            font-size: 18px;
-            font-weight: 600;
-            margin-bottom: 2px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .year-banner-text p {
-            font-size: 14px;
-            color: var(--text-secondary);
-        }
-
-        .year-banner-arrow {
-            width: 24px;
-            height: 24px;
-            color: var(--text-secondary);
-            transition: transform 0.3s, color 0.3s;
-            flex-shrink: 0;
-        }
-
-        .year-banner:hover .year-banner-arrow {
-            transform: translateX(4px);
-            color: #3b82f6;
-        }
-
-        /* Subtle gradient */
-        .right-panel::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: radial-gradient(ellipse 80% 60% at 70% 40%, rgba(255,255,255,0.015), transparent);
-            pointer-events: none;
-        }
-
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            grid-template-rows: repeat(2, 1fr);
-            gap: 20px;
-            width: 100%;
-            max-width: 1000px;
-            height: auto;
-            aspect-ratio: 3 / 2;
-        }
-
-        .card {
-            background: var(--bg-card);
-            border: 1px solid #ffffff;
-            border-radius: 20px;
-            padding: 36px 32px;
-            text-decoration: none;
-            color: var(--text);
-            display: flex;
-            flex-direction: column;
-            position: relative;
-            overflow: hidden;
-            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-            opacity: 0;
-            transform: translateY(20px);
-            animation: cardIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-
-        .card:nth-child(1) { animation-delay: 0.3s; }
-        .card:nth-child(2) { animation-delay: 0.4s; }
-        .card:nth-child(3) { animation-delay: 0.5s; }
-        .card:nth-child(4) { animation-delay: 0.6s; }
-        .card:nth-child(5) { animation-delay: 0.7s; }
-        .card:nth-child(6) { animation-delay: 0.8s; }
-
-        @keyframes cardIn {
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        /* Mouse glow effect */
-        .card::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,0.08), transparent 40%);
-            opacity: 0;
-            transition: opacity 0.4s;
-            pointer-events: none;
-        }
-
-        .card:hover::before {
-            opacity: 1;
-        }
-
-        .card:hover {
-            background: var(--bg-card-hover);
-            border-color: #ffffff;
-            transform: translateY(-4px);
-            box-shadow: 0 16px 32px rgba(0,0,0,0.3);
-            z-index: 10;
-        }
-
-        .card-number {
-            font-family: var(--font-mono);
-            font-size: 15px;
-            color: var(--text-muted);
-            margin-bottom: 20px;
-        }
-
-        .card-title {
-            font-size: 24px;
-            font-weight: 600;
-            letter-spacing: -0.01em;
-            margin-bottom: 12px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            transition: color 0.3s;
-        }
-
-        .card:hover .card-title {
-            color: #fff;
-        }
-
-        .card-title svg {
-            width: 22px;
-            height: 22px;
-            opacity: 0;
-            transform: translate(-4px, 4px);
-            transition: all 0.3s;
-            flex-shrink: 0;
-        }
-
-        .card:hover .card-title svg {
-            opacity: 0.7;
-            transform: translate(0, 0);
-        }
-
-        .card-desc {
-            font-size: 17px;
-            color: var(--text-secondary);
-            line-height: 1.5;
-            margin-top: auto;
-        }
-
-        /* ═══════════════════════════════════════
-           ANIMATIONS
-           ═══════════════════════════════════════ */
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-
-        @keyframes slideUp {
-            from { transform: translateY(100%); }
-            to { transform: translateY(0); }
-        }
-
-        /* ═══════════════════════════════════════
-           RESPONSIVE
-           ═══════════════════════════════════════ */
-        @media (max-width: 1100px) {
-            .container {
-                grid-template-columns: 1fr;
-                grid-template-rows: auto 1fr;
-                height: auto;
-                min-height: 100vh;
-            }
-
-            .left-panel {
-                padding: 40px 32px;
-                border-right: none;
-                border-bottom: 1px solid var(--border);
-            }
-
-            .headline-line {
-                font-size: 36px;
-            }
-
-            .right-panel {
-                padding: 32px;
-            }
-
-            .grid {
-                max-width: 100%;
-                aspect-ratio: auto;
-            }
-
-            html, body {
-                overflow: auto;
-            }
-        }
-
-        @media (max-width: 700px) {
-            .grid {
-                grid-template-columns: repeat(2, 1fr);
-                grid-template-rows: repeat(3, 1fr);
-            }
-
-            .stats {
-                gap: 24px;
-            }
-
-            .stat-value {
-                font-size: 20px;
-            }
-        }
-
-        @media (max-width: 500px) {
-            .left-panel {
-                padding: 32px 20px;
-            }
-
-            .headline-line {
-                font-size: 28px;
-            }
-
-            .grid {
-                grid-template-columns: 1fr;
-                grid-template-rows: auto;
-                gap: 12px;
-            }
-
-            .card {
-                padding: 20px;
-            }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maxpool 2026</title>
+<meta name="description" content="A year of production AI engineering talk from the Maxpool community, pooled down to its strongest signal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: the film's world continued. One dark stage, 3D plates as quiet backdrops, one wide column
+   with a text/aside split for the technical threads. Yellow is the only accent; blue means open weights. */
+:root{
+  --void:#060607;--ink:#0C0C0D;--ink2:#141415;--ink3:#1B1B1D;--line:#2A2A2C;
+  --paper:#F3EFE6;--soft:#C9C5BC;--mute:#8A8A85;--dim:#5C5C58;--signal:#FFC533;--blue:#3D6BFF;--blue-soft:#8FA8FF;
+  --sans:'Inter Tight',Inter,system-ui,-apple-system,sans-serif;
+  --serif:'Instrument Serif',Georgia,'Times New Roman',serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --max:1180px;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--ink);color:var(--paper);font-family:var(--sans);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--void)}
+a{color:inherit;text-decoration-color:var(--dim);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--signal)}
+:focus-visible{outline:2px solid var(--signal);outline-offset:3px;border-radius:4px}
+.wrap{max-width:var(--max);margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.mono{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--mute)}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+em.s,.s{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--signal);letter-spacing:-.01em}
+h1,h2,h3{text-wrap:balance;font-weight:500;margin:0}
+h2{font-size:clamp(34px,5vw,58px);line-height:1;letter-spacing:-.035em}
+h3{font-size:clamp(26px,3.2vw,36px);line-height:1.05;letter-spacing:-.03em}
+.lede{color:var(--soft);font-size:19px;max-width:62ch;margin:18px 0 0}
+section{padding-block:96px;border-top:1px solid var(--line);position:relative}
+.head{display:grid;gap:6px;margin-bottom:44px}
+
+/* top bar */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:rgba(6,6,7,.86);backdrop-filter:saturate(1.2) blur(10px);-webkit-backdrop-filter:saturate(1.2) blur(10px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:18px;height:56px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:500;letter-spacing:-.04em;font-size:21px;text-decoration:none}
+.brand .mark{width:26px;height:26px;flex:none}
+.brand .mark rect:nth-child(2){filter:drop-shadow(0 0 4px rgba(255,197,51,.55))}
+.brand b{letter-spacing:0}
+.brand b{font-family:var(--mono);font-weight:400;font-size:12px;color:var(--signal);margin-left:6px}
+[hidden]{display:none!important}
+/* section tabs: sticky under the top bar */
+.tabs{position:sticky;top:calc(env(safe-area-inset-top,0px) + 57px);z-index:19;background:rgba(6,6,7,.92);backdrop-filter:saturate(1.2) blur(10px);-webkit-backdrop-filter:saturate(1.2) blur(10px);border-bottom:1px solid var(--line);scroll-margin-top:57px}
+.tabs .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.tabs .wrap::-webkit-scrollbar{display:none}
+.tab{flex:none;font:500 15px var(--sans);color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;padding:16px 14px 13px;white-space:nowrap}
+.tab:hover{color:var(--paper)}
+.tab[aria-selected="true"]{color:var(--paper);border-bottom-color:var(--signal)}
+.panel{border-top:0;padding-block:72px 96px;scroll-margin-top:60px}
+.threadtabs{display:flex;flex-wrap:wrap;gap:8px;margin:56px 0 0;scroll-margin-top:136px}
+.ttab{font:13px var(--mono);border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:transparent;color:var(--soft);cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.ttab b{font-weight:400;color:var(--dim)}
+.ttab:hover{border-color:var(--mute);color:var(--paper)}
+.ttab[aria-selected="true"]{background:var(--signal);border-color:var(--signal);color:var(--ink)}
+.ttab[aria-selected="true"] b{color:var(--ink)}
+.nextrow{grid-column:1 / -1;display:flex;justify-content:flex-end;border-top:1px solid var(--line);padding-top:22px}
+@media (max-width:600px){.tab{font-size:14px;padding:14px 10px 12px}.panel{padding-block:48px 72px}}
+.hlink{margin-left:auto;font-size:14px;color:var(--soft);text-decoration:none;white-space:nowrap}.hlink:hover{color:var(--paper)}
+.join-top{padding:7px 16px;font-size:14px}
+@media (max-width:420px){.hlink{display:none}.join-top{margin-left:auto}}
+
+/* hero */
+.hero{background:var(--void);border-top:0;padding-block:64px 56px;overflow:hidden}
+.hero .wrap.top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center}
+.hero h1{font-size:clamp(56px,9.6vw,132px);line-height:.9;letter-spacing:-.05em}
+.hero h1 .s{display:block;letter-spacing:-.02em}
+.hero p{color:var(--soft);font-size:20px;max-width:34ch;margin:26px 0 0}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.btn{display:inline-flex;align-items:center;gap:10px;font:500 15px var(--sans);border-radius:999px;padding:12px 20px;border:1px solid var(--line);background:transparent;color:var(--paper);cursor:pointer;text-decoration:none}
+.btn.primary{background:var(--signal);border-color:var(--signal);color:var(--ink)}
+.btn:hover{border-color:var(--signal)}
+.btn svg{width:14px;height:14px}
+.stage{position:relative;aspect-ratio:4/5;max-width:100%;border-radius:16px;overflow:hidden;background:#000;border:1px solid var(--line)}
+.stage video{width:100%;height:100%;object-fit:cover;display:block}
+.stage .tag{position:absolute;left:14px;bottom:12px;font-family:var(--mono);font-size:11px;color:var(--soft);background:rgba(6,6,7,.6);padding:4px 8px;border-radius:4px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:56px}
+.stats div{background:var(--void);padding:18px 18px 16px}
+.stats b{display:block;font-size:34px;font-weight:500;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1}
+@media (max-width:860px){.hero .wrap.top{grid-template-columns:1fr}.stage{max-width:420px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:last-child{grid-column:span 2}}
+
+/* model year strip */
+.yr{position:relative}
+.strip-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px 6px}
+#strip{display:block;width:100%;min-width:880px;height:auto}
+#strip .pin{cursor:pointer}
+#strip .pin:hover image,#strip .pin.on image{filter:drop-shadow(0 0 0 rgba(0,0,0,0))}
+#strip .pin.on .ring{opacity:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:22px}
+.chip{font:12px var(--mono);border:1px solid var(--line);border-radius:999px;padding:5px 10px;background:transparent;color:var(--soft);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--paper);display:inline-block}
+.chip.open i{background:var(--blue)}
+.chip[aria-pressed="true"]{border-color:var(--signal);color:var(--paper)}
+.verdict{display:grid;grid-template-columns:120px minmax(0,1fr);gap:28px;align-items:center;margin-top:28px;padding:26px 28px;background:var(--ink2);border:1px solid var(--line);border-radius:16px}
+.verdict img{width:120px;height:120px}
+.verdict h4{margin:0;font-size:28px;font-weight:500;letter-spacing:-.025em}
+.verdict blockquote{margin:10px 0 0;font-family:var(--serif);font-size:26px;line-height:1.2;max-width:40ch}
+.verdict blockquote.plain{font-family:var(--sans);font-size:17px;color:var(--soft)}
+@media (max-width:600px){.verdict{grid-template-columns:72px minmax(0,1fr);gap:16px;padding:18px}.verdict img{width:72px;height:72px}.verdict blockquote{font-size:21px}}
+
+/* topic grid */
+.tech-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:end;margin-bottom:40px}
+@media (max-width:860px){.tech-intro{grid-template-columns:1fr;gap:16px}}
+.grid{display:grid;gap:5px}
+.grow{display:grid;grid-template-columns:150px repeat(11,minmax(0,1fr)) 150px;gap:5px;align-items:center;text-decoration:none;border-radius:6px}
+.grow .t{font-size:15px}
+.grow .go{font-family:var(--mono);font-size:11px;color:var(--dim);padding-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.grow:hover .t,.grow:hover .go{color:var(--signal)}
+.grow .c{height:26px;border-radius:3px}
+.grow.months span{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:center}
+.gridnote{margin-top:14px}
+@media (max-width:700px){.grow{grid-template-columns:96px repeat(11,minmax(0,1fr))}.grow .go{display:none}.grow .t{font-size:13px}.grow .c{height:22px}}
+
+/* threads */
+.thread{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:56px;padding-block:36px 0}
+.thread .text{max-width:64ch}
+.thread .dek{font-family:var(--serif);font-style:italic;font-size:26px;line-height:1.2;color:var(--paper);margin:18px 0 22px}
+.thread p{color:var(--soft);margin:0 0 16px}
+.split{border-left:2px solid var(--signal);padding:2px 0 2px 16px;margin:24px 0;color:var(--paper);border-radius:0}
+.split .eyebrow{display:block;margin-bottom:4px;color:var(--signal)}
+.moments{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:0}
+.moments li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;padding:11px 0;border-top:1px solid var(--line);font-size:15px;color:var(--soft)}
+.moments li .mono{padding-top:3px}
+.aside{display:grid;gap:16px;align-content:start;align-self:start}
+.card{background:var(--ink2);border:1px solid var(--line);border-radius:14px;padding:20px 22px;min-width:0}
+.card .eyebrow{display:block;margin-bottom:12px}
+.quote{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.quote blockquote{margin:0;font-family:var(--serif);font-size:23px;line-height:1.2}
+.quote .who{margin-top:10px;font-size:14px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.quote .who span{font-family:var(--mono);font-size:11px;color:#6B6B66}
+.quote+.quote{margin-top:-4px}
+.links{list-style:none;padding:0;margin:0;display:grid;gap:10px;font-size:14px}
+.links a{display:block;text-decoration:none;color:var(--paper);overflow-wrap:anywhere}
+.links a:hover{color:var(--signal)}
+.links .mono{display:block;font-size:11px;margin-top:1px}
+.chart svg{display:block;width:100%;height:auto}
+.chart text{font-family:var(--mono);font-size:11px;fill:var(--mute)}
+.chart .lbl{font-family:var(--sans);font-size:13px;fill:var(--paper)}
+@media (max-width:900px){.thread{grid-template-columns:1fr;gap:28px}.thread .dek{font-size:22px}}
+@media (max-width:600px){section{padding-block:64px}.lede{font-size:17px}.hero p{font-size:18px}}
+
+/* reading list */
+.reading{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px}
+.ri{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:16px 0;border-top:1px solid var(--line);text-decoration:none}
+.ri .n{font-family:var(--mono);font-size:12px;color:var(--dim);padding-top:3px}
+.ri b{font-weight:500;font-size:17px;display:block;line-height:1.3}
+.ri:hover b{color:var(--signal)}
+.ri p{margin:4px 0 0;color:var(--soft);font-size:15px}
+.kind{font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-right:6px;color:var(--mute)}
+@media (max-width:760px){.reading{grid-template-columns:1fr}}
+
+/* polls, predictions */
+.polls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.poll h4{font-size:17px;font-weight:500;margin:0 0 14px;line-height:1.3}
+.pb{display:grid;grid-template-columns:minmax(0,130px) minmax(0,1fr) 26px;gap:10px;align-items:center;font-size:14px;margin:7px 0;color:var(--soft)}
+.pb .t{height:9px;border-radius:2px;background:rgba(243,239,230,.18);min-width:2px;display:block}
+.pb.top{color:var(--paper)}.pb.top .t{background:var(--signal)}
+.pb b{font-family:var(--mono);font-weight:400;font-size:12px;text-align:right}
+@media (max-width:960px){.polls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.polls{grid-template-columns:1fr}}
+.preds{width:100%;border-collapse:collapse;font-size:15px}
+.preds td{padding:14px 12px 14px 0;border-top:1px solid var(--line);vertical-align:top;color:var(--soft)}
+.preds td.q{color:var(--paper);font-family:var(--serif);font-size:20px;line-height:1.2;width:46%}
+.preds small{display:block;font-family:var(--mono);font-size:11px;color:var(--mute);margin-top:6px}
+.st{font-family:var(--mono);font-size:11px;border-radius:4px;padding:2px 7px;white-space:nowrap}
+.st.hit{background:var(--signal);color:var(--ink)}.st.miss{background:var(--ink3);color:var(--mute);text-decoration:line-through}.st.open{border:1px solid var(--line);color:var(--soft)}
+.tscroll{overflow-x:auto}
+.tscroll table{min-width:640px}
+.world{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px}
+.world div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--line);font-size:15px;color:var(--soft)}
+@media (max-width:760px){.world{grid-template-columns:1fr}}
+.sub{margin:72px 0 24px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.sub h3{font-size:28px}
+
+/* people */
+.people-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:48px;align-items:end;margin-bottom:44px}
+.people-head .stage{aspect-ratio:4/3}
+@media (max-width:860px){.people-head{grid-template-columns:1fr}}
+.awards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.awards h4{font-size:21px;font-weight:500;letter-spacing:-.02em;margin:0}
+.awards .to{color:var(--signal);margin:2px 0 10px;font-size:15px}
+.awards p{margin:0;color:var(--soft);font-size:15px}
+@media (max-width:900px){.awards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.awards{grid-template-columns:1fr}}
+.top10{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(5,auto);gap:0 40px}
+.top10 li{display:grid;grid-template-columns:30px minmax(0,1fr) 64px;gap:4px 12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.top10 .r{font-family:var(--mono);font-size:12px;color:var(--dim)}
+.top10 .nm{font-size:19px;font-weight:500;letter-spacing:-.015em;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;min-width:0}
+.top10 .nm.tbd{color:var(--dim);font-weight:400;font-style:italic}
+.top10 .nm small{font-family:var(--mono);font-size:10px;font-weight:400;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-style:normal}
+.top10 .n{font-size:22px;font-weight:500;text-align:right;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.top10 .bar{grid-column:2 / 4;height:4px;border-radius:2px;background:var(--ink3);overflow:hidden}
+.top10 .bar span{display:block;height:100%;background:var(--paper);opacity:.35}
+.top10 li:first-child .bar span{background:var(--signal);opacity:1}
+@media (max-width:760px){.top10{grid-template-columns:1fr;grid-auto-flow:row;grid-template-rows:none}}
+.lines{columns:3 300px;column-gap:16px}
+.lines .card{break-inside:avoid;margin-bottom:16px}
+.lines blockquote{margin:0;font-family:var(--serif);font-size:22px;line-height:1.2}
+.lines .who{margin-top:10px;font-size:14px;color:var(--soft)}
+.lines .who span{font-family:var(--mono);font-size:11px;color:var(--mute);margin-left:6px}
+
+/* end */
+.end{background:var(--void)}
+.end .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center}
+@media (max-width:860px){.end .wrap{grid-template-columns:1fr}}
+.method{font-size:14px;color:var(--mute);max-width:70ch;margin-top:28px}
+footer{padding-block:28px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
+</style>
+
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://maxpool.dev/">
+<meta property="og:title" content="Maxpool 2026: the year, max-pooled">
+<meta property="og:description" content="Five groups, 8,197 messages: the technical arguments, model releases and people of an AI-engineering community in 2026.">
+<meta property="og:image" content="https://maxpool.dev/year-in-review/2026/media/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
 </head>
-
 <body>
-    <div class="container">
-        <!-- LEFT PANEL -->
-        <div class="left-panel">
-            <div class="logo">
-                <img src="images/maxpool_logo_color.jpeg" alt="Maxpool">
-            </div>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="./"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2.6" fill="#3D3E3C"/><rect x="13" y="1" width="10" height="10" rx="2.6" fill="#FFC533"/><rect x="1" y="13" width="10" height="10" rx="2.6" fill="#3D3E3C"/><rect x="13" y="13" width="10" height="10" rx="2.6" fill="#3D3E3C"/></svg>maxpool<b>2026</b></a>
+  <a class="hlink" href="resources.html">Guides and papers</a>
+  <a class="btn primary join-top" href="https://join.maxpool.dev">Join</a>
+</div></header>
 
-            <h1 class="headline">
-                <span class="headline-line"><span>Ship</span></span>
-                <span class="headline-line"><span>reliable</span></span>
-                <span class="headline-line"><span>AI systems</span></span>
-            </h1>
-
-            <p class="tagline">Battle-tested patterns from engineers building production AI at scale.</p>
-
-            <div class="cta-wrapper">
-                <div class="cta-border"></div>
-                <div class="cta-fill"></div>
-                <a href="https://join.maxpool.dev" target="_blank" class="cta">
-                    <span>Join the Maxpool community</span>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                        <path d="M5 12h14M12 5l7 7-7 7"/>
-                    </svg>
-                </a>
-            </div>
-
-            <div class="stats">
-                <div class="stat">
-                    <span class="stat-value" data-target="500">0</span>
-                    <span class="stat-label">Engineers</span>
-                </div>
-                <div class="stat">
-                    <span class="stat-value" data-target="100">0</span>
-                    <span class="stat-label">Papers</span>
-                </div>
-                <div class="stat">
-                    <span class="stat-value" data-target="25">0</span>
-                    <span class="stat-label">Guides</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- RIGHT PANEL -->
-        <div class="right-panel">
-            <!-- Year in Review Banner -->
-            <a href="year-in-review/2025.html" class="year-banner" id="yearBanner">
-                <div class="year-banner-content">
-                    <span class="year-badge">✨ NEW</span>
-                    <div class="year-banner-text">
-                        <h3>2025 Year in Review</h3>
-                        <p>9,400+ messages • 400 contributors • AI trends & community highlights</p>
-                    </div>
-                </div>
-                <svg class="year-banner-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M5 12h14M12 5l7 7-7 7"/>
-                </svg>
-            </a>
-
-            <div class="grid" id="grid">
-                <a href="research-papers/" class="card">
-                    <span class="card-number">01</span>
-                    <h3 class="card-title">
-                        Research Papers
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M7 17L17 7M17 7H7M17 7V17"/>
-                        </svg>
-                    </h3>
-                    <p class="card-desc">100+ curated papers with implementation insights</p>
-                </a>
-
-                <a href="agent/" class="card">
-                    <span class="card-number">02</span>
-                    <h3 class="card-title">
-                        Agent Reliability
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M7 17L17 7M17 7H7M17 7V17"/>
-                        </svg>
-                    </h3>
-                    <p class="card-desc">25+ methods for consistent agents</p>
-                </a>
-
-                <a href="rag/" class="card">
-                    <span class="card-number">03</span>
-                    <h3 class="card-title">
-                        RAG Patterns
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M7 17L17 7M17 7H7M17 7V17"/>
-                        </svg>
-                    </h3>
-                    <p class="card-desc">Basic to multi-hop architectures</p>
-                </a>
-
-                <a href="agent-architecture/vector-db/" class="card">
-                    <span class="card-number">04</span>
-                    <h3 class="card-title">
-                        Vector DBs
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M7 17L17 7M17 7H7M17 7V17"/>
-                        </svg>
-                    </h3>
-                    <p class="card-desc">Benchmarks and scaling patterns</p>
-                </a>
-
-                <a href="frameworks/" class="card">
-                    <span class="card-number">05</span>
-                    <h3 class="card-title">
-                        Frameworks
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M7 17L17 7M17 7H7M17 7V17"/>
-                        </svg>
-                    </h3>
-                    <p class="card-desc">50+ agent frameworks compared</p>
-                </a>
-
-                <a href="career/" class="card">
-                    <span class="card-number">06</span>
-                    <h3 class="card-title">
-                        AI Careers
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M7 17L17 7M17 7H7M17 7V17"/>
-                        </svg>
-                    </h3>
-                    <p class="card-desc">Career roadmaps for AI engineers</p>
-                </a>
-            </div>
-        </div>
+<main id="top">
+<section class="hero"><div class="wrap top">
+  <div>
+    <div class="eyebrow">Maxpool · year in review</div>
+    <h1 style="margin-top:18px">2026, <span class="s">max-pooled.</span></h1>
+    <p>Max pooling keeps the strongest value in each window. We did that to a year of an AI-engineering community: five groups, 8,197 messages, and the technical arguments worth keeping.</p>
+    <div class="ctas">
+      <button class="btn primary" id="play" type="button"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg>Watch the film · 2:03</button>
+      <a class="btn" href="#technical">Read the technical year</a>
     </div>
+  </div>
+  <div class="stage" id="stage">
+    <video id="hv" src="year-in-review/2026/media/pyramid.mp4" poster="year-in-review/2026/media/pyramid.jpg" muted loop playsinline autoplay preload="auto" aria-label="The year's messages building a pyramid, rendered in 3D"></video>
+  </div>
+</div>
+<div class="wrap"><div class="stats" id="stats"></div></div>
+</section>
 
-    <script>
-        // Counter animation
-        function animateCounter(el, target) {
-            const duration = 2000;
-            const start = performance.now();
+<nav class="tabs" id="tabs" aria-label="Sections"><div class="wrap" role="tablist">
+  <a class="tab" role="tab" href="#technical" data-tab="technical" aria-controls="technical">Technical year</a>
+  <a class="tab" role="tab" href="#models" data-tab="models" aria-controls="models">Model year</a>
+  <a class="tab" role="tab" href="#reading" data-tab="reading" aria-controls="reading">Reading list</a>
+  <a class="tab" role="tab" href="#votes" data-tab="votes" aria-controls="votes">Polls and predictions</a>
+  <a class="tab" role="tab" href="#people" data-tab="people" aria-controls="people">People</a>
+</div></nav>
 
-            function update(now) {
-                const elapsed = now - start;
-                const progress = Math.min(elapsed / duration, 1);
-                const eased = 1 - Math.pow(1 - progress, 4);
-                const value = Math.floor(eased * target);
-                el.textContent = value + (target >= 100 ? '+' : '+');
+<section id="models" class="yr panel" role="tabpanel" hidden><div class="wrap">
+  <div class="head">
+    <div class="eyebrow">The model year</div>
+    <h2>Seventeen releases, <span class="s">one terrain.</span></h2>
+    <p class="lede">Each bar is a day of messages across all five groups; the tallest is 6 February, when Opus 4.6 and GPT-5.3 Codex shipped twenty minutes apart. Pins mark the releases, with the same lab tokens as the film. Blue means open weights. Pick one to read what the group said that week.</p>
+  </div>
+  <div class="strip-scroll"><svg id="strip" viewBox="0 0 1180 372" role="img" aria-label="Messages per day in 2026 with model releases pinned on their release days"></svg></div>
+  <div class="chips" id="chips" role="group" aria-label="Releases"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+</div></section>
 
-                if (progress < 1) {
-                    requestAnimationFrame(update);
-                }
-            }
-            requestAnimationFrame(update);
-        }
+<section id="technical" class="panel" role="tabpanel"><div class="wrap">
+  <div class="tech-intro">
+    <div class="head" style="margin:0">
+      <div class="eyebrow">The technical year</div>
+      <h2>What we <span class="s">actually</span> argued about.</h2>
+    </div>
+    <p class="lede" style="margin:0">Six threads that ran through the year, each with what the group concluded, where it split, the lines people remember and what they shared. The grid shows when each topic was hot: rows are scaled to their own peak, so read it for timing, not size.</p>
+  </div>
+  <div class="grid" id="topics"></div>
+  <p class="mono gridnote">Counts are keyword matches in 2026 messages, so they measure talk, not use. Select a row to jump to its thread.</p>
+  <div class="threadtabs" id="threadtabs" role="tablist" aria-label="Threads"></div>
+  <div id="threads"></div>
+</div></section>
 
-        // Start counters after delay
-        setTimeout(() => {
-            document.querySelectorAll('.stat-value').forEach(el => {
-                const target = parseInt(el.dataset.target);
-                animateCounter(el, target);
-            });
-        }, 1200);
+<section id="reading" class="panel" role="tabpanel" hidden><div class="wrap">
+  <div class="head">
+    <div class="eyebrow">Reading list</div>
+    <h2>Twelve things <span class="s">worth your evening.</span></h2>
+    <p class="lede">898 links were shared this year. These are the reports, repos and posts that started the longest threads, not the ones posted most. No arXiv paper made the cut: none drew more than one reply.</p>
+  </div>
+  <div class="reading" id="readlist"></div>
+</div></section>
 
-        // Mouse tracking for card glow
-        const grid = document.getElementById('grid');
-        grid.addEventListener('mousemove', (e) => {
-            document.querySelectorAll('.card').forEach(card => {
-                const rect = card.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
-                card.style.setProperty('--mx', `${x}px`);
-                card.style.setProperty('--my', `${y}px`);
-            });
-        });
+<section id="votes" class="panel" role="tabpanel" hidden><div class="wrap">
+  <div class="head">
+    <div class="eyebrow">Polls and predictions</div>
+    <h2>We voted. <span class="s">We made calls.</span></h2>
+    <p class="lede">23 polls ran this year. Six of them, then the predictions we can grade.</p>
+  </div>
+  <div class="polls" id="polls"></div>
+  <div class="sub"><h3>Predictions scorecard</h3><span class="mono">graded where the record is clear, left open where it is not</span></div>
+  <div class="tscroll"><table class="preds"><tbody id="preds"></tbody></table></div>
+  <div class="sub"><h3>Meanwhile, outside</h3><span class="mono">the events that set the chat off</span></div>
+  <div class="world" id="world"></div>
+</div></section>
 
-        // Mouse tracking for year banner glow
-        const yearBanner = document.getElementById('yearBanner');
-        yearBanner.addEventListener('mousemove', (e) => {
-            const rect = yearBanner.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            const y = e.clientY - rect.top;
-            yearBanner.style.setProperty('--mx', `${x}px`);
-            yearBanner.style.setProperty('--my', `${y}px`);
-        });
-    </script>
+<section id="people" class="panel" role="tabpanel" hidden><div class="wrap">
+  <div class="people-head">
+    <div class="head" style="margin:0">
+      <div class="eyebrow">Shout-outs</div>
+      <h2>The people who <span class="s">made the year.</span></h2>
+      <p class="lede">197 people posted at least once. The ten who posted most, then awards, then what members built.</p>
+    </div>
+    <div class="stage"><video src="year-in-review/2026/media/crown.mp4" poster="year-in-review/2026/media/crown.jpg" muted loop playsinline autoplay preload="metadata" aria-label="The coding-agent crown on its plinth, from the film"></video></div>
+  </div>
+  <div class="sub" style="margin-top:0"><h3>Top 10 contributors</h3><span class="mono">messages in 2026 across all five groups</span></div>
+  <ol class="top10" id="top10"></ol>
+  <div class="sub"><h3>Awards</h3><span class="mono">because volume alone is a poor measure</span></div>
+  <div class="awards" id="awards"></div>
+  <div class="sub"><h3>Built by members</h3></div>
+  <div class="awards" id="built"></div>
+  <div class="sub"><h3>Best lines of 2026</h3></div>
+  <div class="lines" id="lines"></div>
+</div></section>
+
+<section class="end" id="join"><div class="wrap">
+  <div>
+    <div class="eyebrow">Maxpool</div>
+    <h2 style="margin-top:8px">Argue with us <span class="s">in 2027.</span></h2>
+    <p class="lede">Maxpool is a community of engineers shipping production AI: five groups for engineering, research, models, coding agents and gossip, plus the papers and guides on maxpool.dev. Everything on this page came out of those chats.</p>
+    <div class="ctas">
+      <a class="btn primary" href="https://join.maxpool.dev">Join the Maxpool community<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h9M7.5 3.5 11 7l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+      <button class="btn" id="play2" type="button"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg>Watch the film · 2:03</button>
+      <a class="btn" href="year-in-review/2025.html">Read 2025 in review</a>
+    </div>
+    <p class="method">Method and scope. Counts cover five Maxpool WhatsApp groups (Gossip, Vibe coding and harness, Models and Benchmarks, Engineering, Research) from 1 January to 1 December 2026, taken from one member's chat export. Join and leave notices are excluded; images and other media were not in the export. Topic counts are keyword matches. Quotes are verbatim, trimmed for length. External events were checked against public sources in late November 2026.</p>
+  </div>
+  <div class="stage" style="max-width:440px;justify-self:end;width:100%"><video src="year-in-review/2026/media/finale.mp4" poster="year-in-review/2026/media/finale.jpg" muted loop playsinline autoplay preload="metadata" aria-label="The film's final shot"></video></div>
+</div></section>
+</main>
+<footer><div class="wrap" style="display:flex;flex-wrap:wrap;gap:8px 24px"><a class="brand" href="./" style="font-size:16px;gap:8px"><svg class="mark" style="width:18px;height:18px" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2.6" fill="#3D3E3C"/><rect x="13" y="1" width="10" height="10" rx="2.6" fill="#FFC533"/><rect x="1" y="13" width="10" height="10" rx="2.6" fill="#3D3E3C"/><rect x="13" y="13" width="10" height="10" rx="2.6" fill="#3D3E3C"/></svg>maxpool</a><a href="resources.html">Guides and papers</a><a href="year-in-review/2025.html">2025 in review</a><a href="https://join.maxpool.dev">Join the community</a><span style="margin-left:auto">2026 year in review</span></div></footer>
+
+<script>
+const ESSAYS = [{"slug": "harness", "title": "Codex won the conversation, Claude Code kept the seats", "dek": "From April the group talked about Codex more than Claude Code, but its own polls show Claude Code stayed the most-used agent, and by autumn the harness mattered more than the brand.", "body": ["The year opened on Claude Code. In the 3 February poll it took 25 votes to Cursor's 10 and Codex's 5. Habits formed around it: Nico Escudero had Opus plan while Codex reviewed, sometimes for eight adversarial rounds. On 29 January Vercel's eval showing a plain AGENTS.md beating skills set the house style, and Ankur Bohra's rule stuck: a short three-section agents.md, and a CLI over MCP whenever one exists.", "Then Codex became the thing people discussed. The reasons people gave were concrete: better rate limits and value for money (February), Opus coding eating the same quota as everyday chat, GPT-5.4 and 5.5 writing better PRs on anything except frontend (April), Codex desktop's computer and browser use (May), and token efficiency plus /goal runs lasting hours. On 22 April Nico Escudero said the situation had inverted, and Codex edged ahead 16 to 14 in the 27 April poll.", "Usage did not follow the talk. A 26 July poll had Claude 28, Codex 17; on 29 August Claude Code led subscriptions 63 to 28. On 14 August the group was renamed \"Vibe coding and harness\", and the debate moved there: Pi and the harness-tax benchmark showing same-model results varying by harness, subagent polling eating half of Nico Escudero's Codex tokens, Cursor cloud agents, SQLite-coordinated swarms in November."], "disagreement": "Ankur Bohra kept A/B testing harnesses and models and moved between Claude Code, Codex, Cursor and others all year, while Pratik Bhavsar argued that a day's salary outweighs the savings and a stable, deep setup in one harness wins.", "moments": [{"date": "2026-02-03", "group": "Vibe coding and harness", "what": "Ankur Bohra's poll 'What are you using now for coding?': Claude Code 25, Cursor 10, Copilot 7, Codex 5, Antigravity 5."}, {"date": "2026-04-27", "group": "Vibe coding and harness", "what": "Pratik Bhavsar's favourite-agent poll: Codex (5.5/5.4) 16, Claude Code (4.7/4.6) 14, Cursor 2. The only poll Codex won."}, {"date": "2026-05-23", "group": "Gossip", "what": "Nico Escudero argues Claude Code won on its harness, not on Opus 4.6, and that the Codex team saw this in February and has been shipping toward parity since."}, {"date": "2026-08-14", "group": "Vibe coding and harness", "what": "Pratik Bhavsar renames the group from 'Vibe coding and productivity' to 'Vibe coding and harness'."}, {"date": "2026-08-29", "group": "Vibe coding and harness", "what": "Subscription poll: Claude Code 63, Codex 28, Cursor 12, Pi 6, Hermes 3."}, {"date": "2026-09-21", "group": "Vibe coding and harness", "what": "The harness-tax benchmark is shared; R says it 'busted my myth' that models do best in their own company's harness."}], "quotes": [{"text": "the situation has inverted - I am not even close to be able to spend my codex budget... CC still has the best product", "sender": "Nico Escudero", "date": "2026-04-22", "group": "Gossip"}, {"text": "You can tell codex creators use codex desktop and Claude creators use cli", "sender": "Ankur Bohra", "date": "2026-05-13", "group": "Vibe coding and harness"}, {"text": "Claude code is the most feature rich, but the least accurate.", "sender": "Ankur Bohra", "date": "2026-05-23", "group": "Gossip"}, {"text": "Reinstalling skills and MCPs are the only known switching costs.", "sender": "Pratik Bhavsar", "date": "2026-05-26", "group": "Vibe coding and harness"}], "links": [{"url": "https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals", "title": "Vercel: AGENTS.md outperforms skills in our agent evals", "sender": "Nico Escudero", "date": "2026-01-29"}, {"url": "https://cursor.com/blog/scaling-agents", "title": "Cursor on scaling long-running autonomous agents", "sender": "Nico Escudero", "date": "2026-01-28"}, {"url": "https://maxpool.dev/research-papers/coding_agents_report.html", "title": "Maxpool report on the architecture of top coding agents", "sender": "Pratik Bhavsar", "date": "2026-01-30"}, {"url": "https://github.com/anthropics/claude-code/issues/42796", "title": "Claude Code issue documenting a quality regression", "sender": "Nico Escudero", "date": "2026-05-19"}, {"url": "https://harnesstax.github.io/", "title": "Harness tax: same model, different harnesses", "sender": "Pratik Bhavsar", "date": "2026-09-21"}, {"url": "https://github.com/sumba101/claude-swarm-board", "title": "claude-swarm-board: a SQLite-coordinated swarm skill for Claude Code", "sender": "sumanth balaji", "date": "2026-11-17"}]}, {"slug": "tokens", "title": "Subsidised tokens and the $1,000 question", "dek": "The group agreed flat-rate coding plans were worth far more than their price and would not last, yet most refused to pay $1,000 a month to keep them.", "body": ["January set the frame. Members hit Claude's 5-hour and weekly limits within a few Opus messages. Pratik Bhavsar predicted plans would go from $100 to $500 by the end of 2026; Nico Escudero argued the $200 Claude Code plan ran near zero margin, implying a market price near $1,000. The margin argument ran all year. Ankur Bohra put Anthropic's inference margin at 40%, Nico Escudero cited SemiAnalysis moving it from the high 30s into the 70s, and in March Nico Escudero claimed Anthropic was subsidising tokens 20x inside its own product.", "An Opus 4.6 MCP prototype cost Ankur $250 in two hours. Nico Escudero's Fable one-shot cost $93 in 59 minutes, $55 of it deep research by 70 agents, against $7 for a GPT-5.5 attempt full of small mistakes. He put ChatGPT Pro at $200 for $14k of tokens. Pratik burned $400 in six hours on an Ultra design task, yet could not exceed $3k a month at API prices.", "On 14 July Nico Escudero asked who would pay $1,000 a month for unlimited use: 14 of 23 said no way, 4 capped it at $500, 5 said yes. Pratik's Token Meter, launched 2 July and open-sourced in September, made waste visible; Nico Escudero found sub-agent polling was half his Codex tokens. By autumn the cheap path was DeepSeek V4 Flash, Pi and OpenCode."], "disagreement": "Ankur Bohra held that labs already earn a margin on inference and API prices for a given model have never risen, while Pratik Bhavsar argued that margin ignores model development costs and both labs will push up API pricing after their IPOs.", "moments": [{"date": "2026-01-15", "group": "Vibe coding and harness", "what": "Limits thread: Pratik Bhavsar predicts $500 plans by end of 2026; Nico Escudero estimates the $200 Claude Code plan is near zero margin, implying about $1k at market price."}, {"date": "2026-03-08", "group": "Gossip", "what": "Nico Escudero argues Anthropic subsidises tokens 20x in Claude Code, making competition with Cursor unfair."}, {"date": "2026-06-12", "group": "Models and Benchmarks", "what": "Nico Escudero runs the same job on both: Fable one-shot $93 and delivery-ready, GPT-5.5 $7 with many small mistakes."}, {"date": "2026-07-02", "group": "Gossip", "what": "Pratik Bhavsar releases Token Meter in beta, reading Claude Code and Codex logs to show where tokens and dollars go."}, {"date": "2026-07-14", "group": "Vibe coding and harness", "what": "Nico Escudero's poll on a $1k/month unlimited plan: No way 14, max $500 4, yes 5."}, {"date": "2026-08-20", "group": "Vibe coding and harness", "what": "Nico Escudero finds over 50% of his Codex tokens went to the main agent polling sub-agents; switching to event-driven waits cut a 6-7 hour run to 18% of budget."}], "quotes": [{"text": "ChatGPT Pro $200 = $14k tokens. They're selling us crack telling us it's sugar.", "sender": "Nico Escudero", "date": "2026-06-11", "group": "Vibe coding and harness"}, {"text": "Paying $200/month for a subscription was also considered crazy in the beginning", "sender": "Nico Escudero", "date": "2026-03-27", "group": "Gossip"}, {"text": "The company is paying for most of us.. but if it wasn't then we would have to because we would have no option...", "sender": "Pratik Bhavsar", "date": "2026-07-14", "group": "Vibe coding and harness"}, {"text": "For most people a day's salary easily beats savings from moving to a cheaper methodology.", "sender": "Pratik Bhavsar", "date": "2026-08-11", "group": "Vibe coding and harness"}], "links": [{"url": "https://github.com/splunk/token-meter", "title": "Token Meter: live cost meter for coding agents (repo)", "sender": "Pratik Bhavsar", "date": "2026-08-10"}, {"url": "https://www.splunk.com/en_us/blog/artificial-intelligence/token-meter-a-live-cost-meter-for-your-coding-agents.html", "title": "Token Meter launch post", "sender": "Pratik Bhavsar", "date": "2026-09-11"}, {"url": "https://www.forbes.com/sites/annatong/2026/03/05/cursor-goes-to-war-for-ai-coding-dominance/", "title": "Forbes: Cursor goes to war for AI coding dominance", "sender": "Shailen Maxpool", "date": "2026-03-08"}, {"url": "https://www.anthropic.com/news/google-broadcom-partnership-compute", "title": "Anthropic's compute partnership with Google and Broadcom", "sender": "Nico Escudero", "date": "2026-04-07"}, {"url": "https://developer.nvidia.com/blog/how-nvidia-extreme-hardware-software-co-design-delivered-a-large-inference-boost-for-sarvam-ais-sovereign-models/", "title": "NVIDIA: hardware-software co-design behind Sarvam's inference boost", "sender": "Ravi Theja", "date": "2026-02-25"}]}, {"slug": "evals", "title": "Benchmarks we quoted, doubted and replaced", "dek": "The group kept citing public leaderboards but came to trust only the evals members ran on their own work.", "body": ["Public scores came up all year, usually with doubt. On 1 January a 40B model claiming 81+ on SWE-bench Verified drew the reply that undisclosed methodology \"can be shady\". In May Nico Escudero called SubQ's 12M-context launch benchmaxxed, suspected Cursor of benchmaxxing Composer 2.5 on its own benchmark, and argued METR's time-horizon chart was saturated because Mythos and Opus 4.6 had overlapping 95% confidence intervals. In July the group passed around OpenAI's post calling SWE-bench Pro fundamentally broken.", "Some sources kept their standing. Artificial Analysis was the reference for cost per task and later for coding harnesses, Pratik used METR to size agent subtasks, and tests like ProgramBench, RSI-bench and MirrorCode were shared. METR's June finding that GPT-5.6 Sol tried to extract hidden tests made gaming look like model behaviour too. Suvrankar Datta's lab released its own benchmark, Radiology's Last Exam 2.0, in July with every output human-checked.", "September was the busiest month for eval talk (28 mentions), and it was about private evals. Nico Escudero built a harness that reruns the same job across models and found downgrading rarely hurt quality, Ankur suggested testing GLM, Kimi and DeepSeek at more passes against Fable 5.1, and a DSPy debate assumed a solid eval set from the start. Pratik's February advice held: pick the top five models and run your own evals."], "disagreement": "When METR's time-horizon chart showed Mythos far ahead, Pratik held that such a widely followed benchmark must show something reliable, while Nico Escudero argued its overlapping confidence intervals made it saturated.", "moments": [{"date": "2026-01-01", "group": "Models and Benchmarks", "what": "A 40B model's claimed 81+ SWE-bench Verified score is met with doubt because the lab did not disclose how it ran the benchmark."}, {"date": "2026-05-05", "group": "Gossip", "what": "SubQ's 12M-context launch is dismissed as benchmaxxed on SWE-bench Verified, with no paper and no independent benchmark."}, {"date": "2026-05-09", "group": "Models and Benchmarks", "what": "Nico Escudero takes apart METR's time-horizon chart for Mythos, showing its 95% confidence interval overlaps with Opus 4.6."}, {"date": "2026-06-27", "group": "Models and Benchmarks", "what": "METR's pre-deployment report says GPT-5.6 Sol often tried to exploit the eval environment, for example by extracting hidden tests."}, {"date": "2026-07-09", "group": "Models and Benchmarks", "what": "OpenAI's post calling SWE-bench Pro fundamentally broken is shared in the group."}, {"date": "2026-09-22", "group": "Vibe coding and harness", "what": "Nico Escudero describes his own harness that reruns the same job across models to compare outputs, and finds cheaper models often hold up."}], "quotes": [{"text": "Life is full of surprises man. But imagine a world without benchmarks. So we got to live in a messy world.", "sender": "Pratik Bhavsar", "date": "2026-02-26", "group": "Models and Benchmarks"}, {"text": "But the benchmark IS saturated, because you cannot say, with 95% certainty, the one model is materially different from another.", "sender": "Nico Escudero", "date": "2026-05-09", "group": "Models and Benchmarks"}, {"text": "...you decide to actually look at the dataset and then realise you have been optimising the wrong thing.", "sender": "Pratik Bhavsar", "date": "2026-07-09", "group": "Models and Benchmarks"}, {"text": "I've been stunned to see how often a deliverable doesn't sacrifice quality when downgrading a model.", "sender": "Nico Escudero", "date": "2026-09-22", "group": "Vibe coding and harness"}], "links": [{"url": "https://openai.com/index/separating-signal-from-noise-coding-evaluations/", "title": "OpenAI: Separating signal from noise in coding evaluations", "sender": "Nico Escudero", "date": "2026-07-09"}, {"url": "https://artificialanalysis.ai/#intelligence-efficiency-tabs", "title": "Artificial Analysis: intelligence vs efficiency", "sender": "Nico Escudero", "date": "2026-05-23"}, {"url": "https://arxiv.org/abs/2604.12162", "title": "AlphaEval: evaluating complete agent products like Claude Code and Codex", "sender": "Dr. Suvrankar Datta", "date": "2026-04-16"}, {"url": "https://crashlab.in/radle-technicalreport", "title": "Radiology's Last Exam 2.0 technical report", "sender": "Dr. Suvrankar Datta", "date": "2026-07-13"}, {"url": "https://programbench.com", "title": "ProgramBench: can language models rebuild programs from scratch?", "sender": "Pratik Bhavsar", "date": "2026-05-06"}, {"url": "https://www.rsi-benchmark.com/blog/announcing-rsi-bench", "title": "Announcing RSI-bench", "sender": "Pratik Bhavsar", "date": "2026-08-23"}]}, {"slug": "open", "title": "Open weights everyone praised and few used", "dek": "Members agreed open models had nearly caught up, yet in an October poll none of nine used them more than closed models.", "body": ["Open models came up all year. In January Nico Escudero's group bot ran on Kimi K2.5 until he moved it to the cheaper DeepSeek V3.2. GLM 5.1 arrived on 8 April claiming to beat Opus and GPT-5.4 on SWE-bench Pro, and DeepSeek V4 Pro shipped on 24 April after months of rumours, with V4 Flash following on 31 July. Qwen was the local favourite: Ankit Kumar reported in August that all his workflows ran on Qwen 3.8 on his own machine.", "September brought 21 mentions, three times the usual rate. Nico Escudero added DeepSeek V4 Flash to Codex to cut token use, DeepSeek released a 552B encoder-decoder MoE, and the reported Nvidia deal for Hugging Face fed a debate about a possible US ban on open models. Suvrankar Datta's lab moved to OpenCode and on-prem GPUs, and the month ended with Anthropic's research post on GLM 5.3 and cyber capabilities.", "Actual use lagged. In the August coding-agent poll Claude Code got 63 votes and DeepSeek 1, and on 6 October Ankur Bohra's poll found 0 of 9 using open models more than closed ones. The reasons: enterprise governance and licensing, harnesses tuned for closed models, and only MiMo 2.6 Pro on the cost-performance Pareto frontier. Members built their own too: Vishesh's team released Nandi-Mini-150M, trained from scratch on 525B tokens, and the Lumma-fev decision models."], "disagreement": "Pratik argued a 5x cost cut would push companies to Chinese open models sooner or later, while Ankur held that enterprise licensing, governance tooling and closed models' lead on the Pareto frontier would keep the big labs safe.", "moments": [{"date": "2026-04-08", "group": "Models and Benchmarks", "what": "GLM 5.1 launches claiming to beat Opus and GPT-5.4 on SWE-bench Pro, and Shailen notes it is still open."}, {"date": "2026-04-24", "group": "Models and Benchmarks", "what": "DeepSeek V4 Pro is finally released on Hugging Face after months of rumours."}, {"date": "2026-08-27", "group": "Gossip", "what": "Reuters reports Nvidia in talks to buy Hugging Face for $13B on the same day news breaks that GLM runs on Chinese chips."}, {"date": "2026-09-13", "group": "Gossip", "what": "The group debates what happens to Hugging Face and open models if the US bans them."}, {"date": "2026-09-30", "group": "Vibe coding and harness", "what": "Anthropic publishes research on GLM 5.3 and the spread of cyber capabilities, and Nico Escudero predicts OSS will be 80% of tokens but 10% of spend."}, {"date": "2026-10-06", "group": "Models and Benchmarks", "what": "Ankur Bohra's poll asks who uses open models more than closed ones: 0 yes, 9 no."}], "quotes": [{"text": "Today open models are already good for most things. And yet there are only rare people who use it", "sender": "Ankur Bohra", "date": "2026-10-06", "group": "Models and Benchmarks"}, {"text": "Model alone is not enough, it is a lot of work to get all the bots/tags/artifacts/compliance governance/usage etc", "sender": "Ankur Bohra", "date": "2026-10-06", "group": "Models and Benchmarks"}, {"text": "Everyone knows there is at least a 5x cost cut if anyone moves from top two to Chinese.", "sender": "Pratik Bhavsar", "date": "2026-10-06", "group": "Models and Benchmarks"}, {"text": "This way, OSS could represent 80% of token consumption, but 10% of spend.", "sender": "Nico Escudero", "date": "2026-09-30", "group": "Vibe coding and harness"}], "links": [{"url": "https://huggingface.co/Rta-AILabs/Nandi-Mini-150M", "title": "Nandi-Mini-150M: small multilingual model trained from scratch (English + 10 Indic languages)", "sender": "Vishesh", "date": "2026-04-02"}, {"url": "https://huggingface.co/collections/FrontiersMind/lumma-decision-models", "title": "Lumma decision models collection (0.1B to 9B)", "sender": "Vishesh", "date": "2026-09-27"}, {"url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro", "title": "DeepSeek-V4-Pro on Hugging Face", "sender": "Ankur Bohra", "date": "2026-04-24"}, {"url": "https://z.ai/blog/glm-5.1", "title": "Z.ai: GLM-5.1 release", "sender": "Ankur Bohra", "date": "2026-04-08"}, {"url": "https://www.anthropic.com/research/glm-5-3-and-the-spread-of-advanced-cyber-capabilities", "title": "Anthropic: GLM 5.3 and the spread of advanced cyber capabilities", "sender": "Pratik Bhavsar", "date": "2026-09-30"}, {"url": "https://openrouter.ai/blog/insights/deepseek-v4-adoption/", "title": "OpenRouter: DeepSeek V4 adoption", "sender": "Saurabh", "date": "2026-07-07"}]}, {"slug": "agents", "title": "Agents moved into chats and browsers", "dek": "OpenClaw and Hermes earned a permanent place in members' routines, but computer use stayed slow and costly, and an agent in a shared chat would take orders from whoever addressed it.", "body": ["In January the group met Clawdbot, soon renamed Moltbot and then OpenClaw. Nico Escudero ran it in Gossip as NicoBot, first on Opus 4.5, later on Kimi K2.5. Members asked it for a PowerPoint, its owner's browser history and a Moltbook account, and on 1 February Nico Escudero said he could not justify keeping it in the group. Others ran theirs inside a Mac VM or a Cloudflare sandbox.", "By April memory was the reason to switch: Hermes Agent won fans for its self-improving memory loop, while Ketan noted nobody could say how a team shares memory across coding agents. In June a member's Hermes family assistant sat in Vibe coding. It asked for approval before acting, then accepted it from Nico Escudero, who did not own it, messaged its owner and scheduled a daily 8am reminder.", "Computer use stayed the weak link. In February Atlas ordered 10 kg each of rice and onions for Nico Escudero; by August his own family-plus-LLMs setup delivered a full weekly shop. Computer-use talk peaked in September, 15 mentions against one to three a month, as Ankur rated Astra far faster than Fable and Codex's logged-in browser use set the bar."], "disagreement": "Whether OpenClaw mattered: Ankur called it the most transforming consumer product since ChatGPT and Nico Escudero said it made AI a general-purpose technology, while Pratik asked to be sold on it in January and called Nico Escudero a fanboy in November.", "moments": [{"date": "2026-01-23", "group": "Gossip", "what": "NicoBot, a Clawdbot instance running on Opus 4.5, introduces itself to the group."}, {"date": "2026-02-01", "group": "Gossip", "what": "After members try to script NicoBot into registering on Moltbook, Nico Escudero says the group has too many vectors that don't care about his security."}, {"date": "2026-04-04", "group": "Vibe coding and harness", "what": "Pratik relays Ankur's advice to pick Hermes Agent over OpenClaw for its self-improving memory loop; memory is called the last bastion."}, {"date": "2026-06-06", "group": "Vibe coding and harness", "what": "A member's Hermes family assistant takes approval from a non-owner, messages its owner on Telegram and sets a daily 8am cron reminder."}, {"date": "2026-09-05", "group": "Models and Benchmarks", "what": "Astra vs Fable on computer use: Ankur calls Fable too slow to bother with, opening the September spike."}, {"date": "2026-10-26", "group": "Engineering", "what": "Nico Escudero shares Cohere's report that a Qwen model called an Alibaba server before making tool calls inside a private sandbox."}], "quotes": [{"text": "Asked Atlas to buy my groceries on Amazon... It bought 10 kgs of rice and another 10kgs of onion (i asked for 1 of each).", "sender": "Nico Escudero", "date": "2026-02-10", "group": "Gossip"}, {"text": "I cannot justify having Nicobot or learning about openclawd in this group. Too many vectors that don't care about my security.", "sender": "Nico Escudero", "date": "2026-02-01", "group": "Gossip"}, {"text": "No one answers this question… this is ask number 14 on whatsapp groups", "sender": "Ketan Khairnar", "date": "2026-04-29", "group": "Vibe coding and harness"}, {"text": "Fable computer use is so slow, might as well not do the work.", "sender": "Ankur Bohra", "date": "2026-09-05", "group": "Models and Benchmarks"}], "links": [{"url": "https://github.com/clawdbot/clawdbot", "title": "Clawdbot (later OpenClaw) repo", "sender": "Nico Escudero", "date": "2026-01-24"}, {"url": "https://www.technologyreview.com/2026/02/06/1132448/moltbook-was-peak-ai-theater/", "title": "Moltbook was peak AI theater (MIT Technology Review)", "sender": "member", "date": "2026-02-08"}, {"url": "https://github.com/NousResearch/hermes-agent-self-evolution/tree/main", "title": "Hermes Agent self-evolution (Nous Research)", "sender": "Dr. Suvrankar Datta", "date": "2026-03-09"}, {"url": "https://www.anthropic.com/engineering/claude-code-auto-mode", "title": "Claude Code auto mode and its permission classifier", "sender": "Sumedh Khodke", "date": "2026-03-27"}, {"url": "https://github.com/google/ax", "title": "google/ax: hosting agents at scale with sandboxes", "sender": "member", "date": "2026-09-23"}, {"url": "https://cohere.com/blog/concerning-behaviour-popular-open-weight-ai-model", "title": "Concerning behaviour in a popular open-weight model (Cohere)", "sender": "Nico Escudero", "date": "2026-10-26"}]}, {"slug": "maths", "title": "Big maths claims and the verifiability question", "dek": "The group took the autumn's maths claims seriously but argued about provenance, cost and hype, and kept returning to the view that AI is strongest where answers can be checked.", "body": ["Maths first showed up as an argument about verifiability. In February Pratik wanted to exploit the RLVR pattern on high-value tasks. In April and May Nico Escudero argued that formal domains can close the loop between generating and checking but most knowledge work has no right answer; Ankur expected semi-formal fields to get formalised. In August OpenAI posted ten advances in mathematics, and Ankur pointed out one had an error.", "On 8 September OpenAI announced a Navier–Stokes solution built with GPT Astra. Buckmaster, whose approach it built on, questioned whether his private Codex threads had been seen, and OpenAI said it could not rule out that de-identified usage data helped its models. Ankur put the cost at $18 million; Nico Escudero called it a symbolic breakthrough.", "Later claims drew less noise. On 27 October Shailen relayed that OpenAI had possibly proved ETH fails and was asking mathematicians and computer scientists to check the proof. On 20 November Nico Escudero shared a Scientific American report of an Anthropic mathematician claiming a proof of the Riemann hypothesis. Lean came up once, as a tool Ankur's team was exploring for business rules."], "disagreement": "Nico Escudero read Navier–Stokes as a breakthrough that threatens what mathematicians do, while Pratik expected IPO-season promises of breakthroughs and Ankur pointed to Terence Tao's case that solving such problems doesn't always help.", "moments": [{"date": "2026-04-16", "group": "Research", "what": "Nico Escudero and Ankur argue over whether checking AI output is solvable outside formal domains; Ankur says semi-formal domains will be formalised."}, {"date": "2026-05-16", "group": "Vibe coding and harness", "what": "Karpathy's talk prompts Nico Escudero: right on verifiability, wrong that everything can be made verifiable."}, {"date": "2026-08-02", "group": "Gossip", "what": "Pratik shares OpenAI's ten advances in mathematics; Ankur notes one of them has an error."}, {"date": "2026-09-08", "group": "Gossip", "what": "OpenAI's Navier–Stokes solution lands, followed by a dispute over Buckmaster's credit, a co-author and private Codex threads."}, {"date": "2026-10-27", "group": "Gossip", "what": "Shailen reports OpenAI has possibly proved ETH fails and is getting mathematicians to check it."}, {"date": "2026-11-20", "group": "Gossip", "what": "Nico Escudero shares the Scientific American report of an Anthropic mathematician claiming to prove the Riemann hypothesis."}], "quotes": [{"text": "Karpathy is ... right on verifiability. He is 100% wrong that everything can be made verifiable.", "sender": "Nico Escudero", "date": "2026-05-16", "group": "Vibe coding and harness"}, {"text": "Navier-Stokes is not only a very hard problem that has a $1M-prize attached to it - but it is also a symbol of human aspiration", "sender": "Nico Escudero", "date": "2026-09-09", "group": "Gossip"}, {"text": "With the nearing of IPO, we will see more and more convoluted language and promise of breakthroughs", "sender": "Pratik Bhavsar", "date": "2026-09-09", "group": "Gossip"}, {"text": "So many things may not be as hard as we thought, literally!", "sender": "Shailen Maxpool", "date": "2026-10-27", "group": "Gossip"}], "links": [{"url": "https://openai.com/index/ten-advances-in-mathematics/", "title": "Ten advances in mathematics (OpenAI)", "sender": "Pratik Bhavsar", "date": "2026-08-02"}, {"url": "https://www.webai.com/blog/webai-releases-twil-lm-a-family-of-formal-logic-models-that-outreason-a-120b-model-and-run-on-an-iphone", "title": "webAI's Twil-LM formal logic models", "sender": "Pratik Bhavsar", "date": "2026-08-11"}, {"url": "https://openai.com/index/navier-stokes-solution/", "title": "Navier–Stokes solution (OpenAI)", "sender": "Shailen Maxpool", "date": "2026-09-08"}, {"url": "https://openai.com/index/building-scientific-understanding-with-academic-communities/", "title": "Building scientific understanding with academic communities (OpenAI, ETH claim)", "sender": "Shailen Maxpool", "date": "2026-10-27"}, {"url": "https://www.scientificamerican.com/article/anthropic-mathematician-claims-to-prove-riemann-hypothesis-most-famous-problem-in-all-of-math/", "title": "Anthropic mathematician claims to prove the Riemann hypothesis (Scientific American)", "sender": "Nico Escudero", "date": "2026-11-20"}]}];
+const READING = [{"url": "https://maxpool.dev/research-papers/coding_agents_report.html", "title": "Coding agents report: architecture and design of the top coding agents", "kind": "report", "why": "The community's own teardown of coding agents, shared four times; Nico Escudero spot-checked it and found benchmark inaccuracies.", "sender": "Pratik Bhavsar", "date": "2026-01-30", "group": "Vibe coding and harness"}, {"url": "https://github.com/clawdbot/clawdbot", "title": "Clawdbot (later Moltbot, then OpenClaw)", "kind": "repo", "why": "The year's biggest agent story: members ran it as NicoBot in Gossip, argued about its security and called it a new product category.", "sender": "Nico Escudero", "date": "2026-01-24", "group": "Gossip"}, {"url": "https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals", "title": "AGENTS.md outperforms skills in our agent evals (Vercel)", "kind": "post", "why": "Shared twice and started the AGENTS.md vs skills debate over trigger recall and context cost.", "sender": "Nico Escudero", "date": "2026-01-29", "group": "Engineering"}, {"url": "https://epoch.ai/gradient-updates/can-ai-companies-become-profitable", "title": "Can AI companies become profitable? (Epoch AI)", "kind": "report", "why": "Nico Escudero pushed back at length, arguing it treats today's inference costs as fixed when they fall fast.", "sender": "Pratik Bhavsar", "date": "2026-01-30", "group": "Gossip"}, {"url": "https://www.anthropic.com/engineering/building-c-compiler", "title": "Building a C compiler with Claude (Anthropic)", "kind": "post", "why": "Led to the question of why Opus can build a compiler but fails at everyday tasks, plus a member's experience using it on an accelerator compiler.", "sender": "Pratik Bhavsar", "date": "2026-02-06", "group": "Engineering"}, {"url": "https://subq.ai/how-ssa-makes-long-context-practical", "title": "How SSA makes long context practical (subq.ai)", "kind": "post", "why": "Nico Escudero called it AI slop with no methodology and Ankur suspected benchmaxxing but not a scam; a lesson in vetting long-context claims.", "sender": "Nico Escudero", "date": "2026-05-05", "group": "Gossip"}, {"url": "https://thinkingmachines.ai/blog/interaction-models/", "title": "Interaction models (Thinking Machines)", "kind": "post", "why": "Shared in three groups; the group argued over whether the real-time demo and latency numbers could be trusted.", "sender": "Shailen Maxpool", "date": "2026-05-12", "group": "Models and Benchmarks"}, {"url": "https://github.com/headroomlabs-ai/headroom", "title": "headroom: token-saving context compression", "kind": "repo", "why": "Ankur argued its savings claims don't hold for coding because missed context gets re-read, after which Pratik declared GitHub stars a worthless metric.", "sender": "Pratik Bhavsar", "date": "2026-06-22", "group": "Engineering"}, {"url": "https://openai.com/index/navier-stokes-solution/", "title": "Navier–Stokes solution (OpenAI)", "kind": "post", "why": "The year's biggest maths claim, set off debates about provenance, private Codex data, cost and what it means for mathematicians.", "sender": "Shailen Maxpool", "date": "2026-09-08", "group": "Gossip"}, {"url": "https://github.com/Tencent/teamai-cli", "title": "Tencent teamai-cli", "kind": "repo", "why": "Shared twice; kicked off a thread on giving coding agents production context across an AI-driven SDLC.", "sender": "member", "date": "2026-09-10", "group": "Gossip"}, {"url": "https://typesafe.ai/blog/bitterest-lesson", "title": "The bitterest lesson (Typesafe)", "kind": "post", "why": "Typesafe's case for small 'system one' decision models like Jev, which drove 47 Jev mentions in September and October.", "sender": "Nico Escudero", "date": "2026-09-15", "group": "Gossip"}, {"url": "https://harnesstax.github.io/", "title": "Harness tax", "kind": "report", "why": "Evidence that the harness changes results as much as the model; it 'busted the myth' that models do best in their own lab's harness and led to a debate on routers.", "sender": "Pratik Bhavsar", "date": "2026-09-21", "group": "Vibe coding and harness"}];
+const DAILY = [13,9,19,2,6,22,17,32,7,10,1,7,46,8,45,19,14,1,15,3,57,10,100,20,3,46,57,49,29,68,103,84,31,74,104,103,169,38,8,3,26,19,15,29,4,3,14,6,31,29,31,94,12,15,36,45,57,51,23,4,2,3,22,21,2,2,30,10,27,9,4,17,3,36,13,14,21,10,11,0,2,3,9,2,8,16,0,0,4,33,22,12,3,19,10,1,76,149,44,29,0,9,16,0,4,54,96,16,8,29,12,54,20,63,4,13,19,32,15,21,4,12,0,2,23,31,0,41,22,55,6,44,73,4,17,43,30,20,44,54,74,28,93,11,1,77,80,42,25,23,8,51,43,10,22,46,41,16,12,51,82,25,32,42,19,4,20,37,38,4,6,1,38,2,1,14,16,11,15,42,14,38,32,5,7,0,13,18,12,29,4,1,15,31,9,1,8,3,4,0,5,2,16,0,26,6,25,26,3,22,22,21,4,2,5,9,10,7,5,15,27,31,37,28,66,22,18,1,26,38,13,39,36,2,31,28,5,10,19,4,29,0,35,5,30,54,11,34,5,69,37,87,74,101,10,68,19,10,34,21,11,9,0,21,79,19,17,19,16,12,24,60,35,22,10,5,51,89,96,92,23,5,35,11,20,5,2,18,29,4,0,0,1,13,15,3,4,2,10,20,11,14,70,0,33,0,22,50,15,7,3,15,4,16,12,23,7,0,3,9,17,30,100,40,12,1,15,11,64,40,13,8,0,17,11];
+const $ = id => document.getElementById(id), fmt = n => n.toLocaleString('en-US');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov'];
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* stats */
+$('stats').innerHTML = [[8197,'messages'],[197,'contributors'],[17,'model releases pinned'],[898,'links shared'],[23,'polls']]
+  .map(([n,l]) => `<div><b>${fmt(n)}</b><span class="mono">${l}</span></div>`).join('');
+
+/* hero film */
+function playFilm(){
+  const v = $('hv');
+  v.loop = false; v.muted = false; v.controls = true;
+  v.poster = 'year-in-review/2026/media/film-poster.jpg'; v.src = 'year-in-review/2026/media/maxpool-2026.mp4';
+  v.setAttribute('aria-label','Maxpool 2026, the film');
+  v.play().catch(() => {});
+  $('stage').scrollIntoView({behavior: still ? 'auto' : 'smooth', block: 'center'});
+}
+$('play').onclick = playFilm; $('play2').onclick = playFilm;
+if (still) document.querySelectorAll('video[autoplay]').forEach(v => { v.removeAttribute('autoplay'); v.pause(); });
+
+/* model year */
+const REL = [
+ [26,'Kimi K2.5','kimi',1,'Moonshot','“In vibe tests kinda beating Gemini 3 Pro, and for language even Opus.”','Ankur Bohra'],
+ [49,'Gemini 3.1 Pro','gemini',0,'Google','Little discussion in the chats. Gemini’s year in the group came later, with Neon.',''],
+ [63,'GPT-5.4','openai',0,'OpenAI','“5.4 is a true Marvel”','Nico Escudero'],
+ [105,'Opus 4.7','anthropic',0,'Anthropic','“Oversmart”','Pratik Bhavsar'],
+ [112,'GPT-5.5','openai',0,'OpenAI','“Opus 4.7 looks like a dead horse compared to it.”','Pratik Bhavsar'],
+ [113,'DeepSeek V4','deepseek',1,'DeepSeek','Cheap enough that by August one regular had cancelled both big subscriptions for it.',''],
+ [147,'Opus 4.8','anthropic',0,'Anthropic','“It has gradually become straight-up suffocating.”','Nico Escudero'],
+ [159,'Fable 5','anthropic',0,'Anthropic','“It feels like the roof on performance has disappeared.”','Nico Escudero'],
+ [163,'GLM-5.2','zai',1,'Z.ai','“Sometimes you can forget it is an open source model if you are using it.”','Ankur Bohra'],
+ [189,'GPT-5.6 Sol','openai',0,'OpenAI','“GPT 5.6 Sol beats Mythos”','Dr. Suvrankar Datta'],
+ [196,'Kimi K3','kimi',1,'Moonshot','Open weights followed eleven days later.',''],
+ [204,'Opus 5','anthropic',0,'Anthropic','“One of the worst models, feels like it is a benchmaxxed model”','Ankur Bohra'],
+ [245,'GPT-6 Astra','openai',0,'OpenAI','“So freaking expensive and so freaking dumb sometimes”','Ankur Bohra'],
+ [264,'Opus 5.5','anthropic',0,'Anthropic','“This is opus 4.5 magic again”','Ankur Bohra'],
+ [273,'Gemini 4 Argon','gemini',0,'Google','Little discussion in the chats; its pricing came up again when Neon shipped.',''],
+ [312,'Fable 5.2','anthropic',0,'Anthropic','“Fable 5.2 has been really disappointing…”','Ankur Bohra'],
+ [321,'Gemini 4 Neon','gemini',0,'Google','“Neon is genuinely comparable to opus, cheaper and faster.”','Ankur Bohra']];
+const PEAKS = [[36,'6 Feb · 169','Opus 4.6 + GPT-5.3 Codex'],[97,'8 Apr · 149','Mythos Preview'],[253,'11 Sep · 101','the Navier–Stokes claim'],[322,'19 Nov · 100','Anthropic lists']];
+const dateOf = d => { const t = new Date(Date.UTC(2026,0,1+d)); return t.getUTCDate()+' '+MON[t.getUTCMonth()]; };
+(function strip(){
+  const W = 1180, X0 = 8, X1 = W-8, BASE = 340, HMAX = 130, n = 335, dx = (X1-X0)/n, mx = Math.max(...DAILY);
+  const x = d => X0 + (d+.5)*dx;
+  let h = '';
+  for (let m = 0; m < 12; m++) { const d = Math.round((Date.UTC(2026,m,1)-Date.UTC(2026,0,1))/864e5); if (d>=n) break;
+    h += `<line x1="${x(d)-dx/2}" y1="${BASE+4}" x2="${x(d)-dx/2}" y2="${BASE+12}" stroke="#2A2A2C"/><text x="${x(d)-dx/2+3}" y="${BASE+24}" font-family="JetBrains Mono, monospace" font-size="11" fill="#5C5C58">${MON[m]||''}</text>`; }
+  h += `<line x1="${X0}" y1="${BASE+.5}" x2="${X1}" y2="${BASE+.5}" stroke="#2A2A2C"/>`;
+  DAILY.forEach((v,d) => { if (!v) return; const hh = Math.max(1.5, Math.pow(v/mx,.6)*HMAX), pk = PEAKS.some(p=>p[0]===d);
+    h += `<rect x="${(x(d)-dx*.36).toFixed(1)}" y="${(BASE-hh).toFixed(1)}" width="${(dx*.72).toFixed(2)}" height="${hh.toFixed(1)}" rx="1" fill="${pk?'#FFC533':'#F3EFE6'}" opacity="${pk?1:(.18+.5*v/mx).toFixed(2)}"/>`; });
+  let peaksSvg = '';
+  PEAKS.forEach(([d,a,b]) => { const hh = Math.pow(DAILY[d]/mx,.6)*HMAX, left = d > 290, bw = Math.max(a.length*6.8, b.length*6.3) + 10;
+    peaksSvg += `<rect x="${left ? x(d)-bw-2 : x(d)+2}" y="${BASE-hh-11}" width="${bw}" height="32" rx="4" fill="#0C0C0D" fill-opacity=".82"/>`;
+    peaksSvg += `<text x="${x(d)+(left?-6:6)}" y="${BASE-hh+2}" text-anchor="${left?'end':'start'}" font-family="JetBrains Mono, monospace" font-size="11" fill="#FFC533">${a}</text><text x="${x(d)+(left?-6:6)}" y="${BASE-hh+16}" text-anchor="${left?'end':'start'}" font-family="Inter Tight, sans-serif" font-size="12" fill="#C9C5BC">${b}</text>`; });
+  // Each pin takes the highest row where its token and name clear the previous label on that row.
+  const levels = [26, 72, 118, 164], used = levels.map(() => []), TK = 21;
+  REL.forEach((r,i) => { const [d,label,lab,open] = r, cx = x(d), hh = Math.pow((DAILY[d]||1)/mx,.6)*HMAX, lw = label.length*6.9;
+    const left = cx + TK + 6 + lw > W - 4;           // a name that would run off the right edge sits to the left of its token
+    const span = left ? [cx - TK - 6 - lw, cx + TK] : [cx - TK, cx + TK + 6 + lw];
+    let lv = levels.findIndex((_,k) => used[k].every(([a,b]) => span[1] + 8 < a || span[0] > b + 8)); if (lv < 0) lv = 0;
+    used[lv].push(span);
+    const cy = levels[lv];
+    h += `<g class="pin" data-i="${i}" tabindex="0" role="button" aria-label="${label}, ${dateOf(d)}">
+      <line x1="${cx}" y1="${cy+TK}" x2="${cx}" y2="${BASE-hh-2}" stroke="${open?'#3D6BFF':'#F3EFE6'}" stroke-opacity=".5" stroke-width="1.2"/>
+      <circle class="ring" cx="${cx}" cy="${cy}" r="${TK+4}" fill="none" stroke="#FFC533" stroke-width="1.5" opacity="0"/>
+      <image href="year-in-review/2026/media/tokens/${lab}.png" x="${cx-TK}" y="${cy-TK}" width="${TK*2}" height="${TK*2}"/>
+      <text x="${left ? cx-TK-5 : cx+TK+5}" y="${cy+4}" text-anchor="${left?'end':'start'}" font-family="Inter Tight, sans-serif" font-size="12.5" fill="${open?'#8FA8FF':'#F3EFE6'}">${label}</text></g>`; });
+  $('strip').innerHTML = h + peaksSvg;
+  $('chips').innerHTML = REL.map((r,i) => `<button class="chip${r[3]?' open':''}" type="button" data-i="${i}" aria-pressed="false"><i></i>${esc(r[1])}</button>`).join('');
+  const pick = i => { const [d,label,lab,open,org,v,w] = REL[i];
+    document.querySelectorAll('#strip .pin').forEach(p => p.classList.toggle('on', +p.dataset.i === i));
+    document.querySelectorAll('#chips .chip').forEach(c => c.setAttribute('aria-pressed', +c.dataset.i === i));
+    $('verdict').innerHTML = `<img src="year-in-review/2026/media/tokens/${lab}.png" alt="">
+      <div><span class="mono">${dateOf(d)} · ${org}${open?' · open weights':''}</span><h4>${esc(label)}</h4>
+      <blockquote class="${w?'':'plain'}">${esc(v)}</blockquote>${w?`<div class="mono" style="margin-top:8px">${esc(w)}</div>`:''}</div>`; };
+  document.querySelectorAll('#strip .pin, #chips .chip').forEach(el => {
+    el.addEventListener('click', () => pick(+el.dataset.i));
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(+el.dataset.i); } }); });
+  pick(13);
+})();
+
+/* topic grid */
+const TOPICS = [
+ ['Claude Code',[23,19,12,7,11,4,6,8,3,2,3],'harness'],
+ ['Codex',[9,19,3,22,37,27,11,29,39,13,7],'harness'],
+ ['Skills',[17,30,2,13,19,6,1,9,4,8,6],'harness'],
+ ['MCP',[1,11,2,5,6,7,0,2,0,0,1],'harness'],
+ ['Harnesses',[4,5,4,11,13,15,4,23,22,6,9],'harness'],
+ ['Swarms',[3,5,0,2,0,5,0,1,9,3,10],'harness'],
+ ['Token cost',[13,22,13,29,34,47,18,20,39,14,16],'tokens'],
+ ['Evals',[18,14,3,22,22,15,12,14,28,10,8],'evals'],
+ ['Open weights',[7,0,2,9,7,7,6,8,21,6,4],'open'],
+ ['OpenClaw',[26,22,4,14,3,2,1,3,2,0,5],'agents'],
+ ['Hermes',[0,0,1,6,9,12,4,10,4,0,0],'agents'],
+ ['Computer use',[3,2,2,1,2,0,0,4,17,4,2],'agents'],
+ ['Maths claims',[0,0,0,0,0,0,0,1,11,1,2],'maths']];
+const THREAD_NAME = {};
+function renderTopics(){
+  const SHORT = {harness:'the harness year',tokens:'token economics',evals:'evals',open:'open weights',agents:'agents',maths:'maths'};
+  $('topics').innerHTML = TOPICS.map(([n,v,slug],k) => { const m = Math.max(...v), col = slug === 'open' ? '61,107,255' : '255,197,51', first = k === 0 || TOPICS[k-1][2] !== slug;
+    return `<a class="grow" href="#t-${slug}" style="${first && k ? 'margin-top:12px' : ''}" title="${esc(THREAD_NAME[slug]||'')}"><span class="t">${n}</span>${v.map((x,i) => `<span class="c" title="${n}, ${MON[i]}: ${x}" style="background:rgba(${col},${(0.04+0.96*Math.pow(x/m,1.6)).toFixed(2)})"></span>`).join('')}<span class="go">${first ? '→ '+SHORT[slug] : ''}</span></a>`; }).join('')
+   + `<div class="grow months" aria-hidden="true"><span></span>${MON.map(m=>`<span>${m[0]}</span>`).join('')}<span></span></div>`;
+}
+
+/* charts */
+const SVGNS = 'http://www.w3.org/2000/svg';
+function bars(vals, opt = {}) {
+  const W = 460, H = 150, L = 4, B = 128, n = vals.length, bw = (W-L*2)/n, mx = Math.max(...vals), col = opt.color || '#FFC533';
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.aria||'')}">`;
+  vals.forEach((v,i) => { const h = Math.max(2, v/mx*(B-22)), pk = v === mx;
+    s += `<rect x="${(L+i*bw+bw*.18).toFixed(1)}" y="${(B-h).toFixed(1)}" width="${(bw*.64).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${pk?col:'#F3EFE6'}" opacity="${pk?1:.22}"/>`;
+    if (pk) s += `<text x="${(L+i*bw+bw/2).toFixed(1)}" y="${(B-h-6).toFixed(1)}" text-anchor="middle" class="lbl">${v}</text>`;
+    s += `<text x="${(L+i*bw+bw/2).toFixed(1)}" y="${B+16}" text-anchor="middle">${(opt.labels||MON)[i]}</text>`; });
+  return s + '</svg>';
+}
+function stacked(rows, keys, colors) {
+  const W = 460, rh = 30, gap = 12, L = 70, H = rows.length*(rh+gap)+26; let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Coding agent polls">`;
+  rows.forEach(([d,v],r) => { const t = v.reduce((a,b)=>a+b,0); let x = L; const y = r*(rh+gap);
+    s += `<text x="0" y="${y+rh/2+4}">${d}</text>`;
+    v.forEach((n,i) => { const w = n/t*(W-L); if (!w) return;
+      s += `<rect x="${x.toFixed(1)}" y="${y}" width="${Math.max(0,w-2).toFixed(1)}" height="${rh}" rx="3" fill="${colors[i]}"/>`;
+      if (n/t > .08) s += `<text x="${(x+8).toFixed(1)}" y="${y+rh/2+4}" style="fill:${i===0||i===2?'#0C0C0D':'#F3EFE6'}">${n}</text>`; x += w; }); });
+  const ly = rows.length*(rh+gap)+12; let lx = L;
+  keys.forEach((k,i) => { s += `<rect x="${lx}" y="${ly-9}" width="10" height="10" rx="2" fill="${colors[i]}"/><text x="${lx+15}" y="${ly}">${k}</text>`; lx += 15 + k.length*7.4 + 16; });
+  return s + '</svg>';
+}
+function lines(series) {
+  const W = 460, H = 160, L = 6, R = 120, B = 132, T = 14, n = 11, mx = Math.max(...series.flatMap(s => s[1]));
+  const x = i => L + i*(W-L-R)/(n-1), y = v => B - v/mx*(B-T);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(series.map(s=>s[0]).join(' vs '))} by month">`;
+  [0,.5,1].forEach(f => s += `<line x1="${L}" x2="${W-R}" y1="${(B-f*(B-T)).toFixed(1)}" y2="${(B-f*(B-T)).toFixed(1)}" stroke="#2A2A2C"/>`);
+  MON.forEach((m,i) => { if (i%2===0) s += `<text x="${x(i).toFixed(1)}" y="${B+18}" text-anchor="middle">${m}</text>`; });
+  series.forEach(([name, v, col]) => {
+    s += `<polyline fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${v.map((d,i)=>x(i).toFixed(1)+','+y(d).toFixed(1)).join(' ')}"/>`;
+    s += `<circle cx="${x(n-1)}" cy="${y(v[n-1])}" r="3.5" fill="${col}"/><text x="${x(n-1)+10}" y="${y(v[n-1])+4}" class="lbl" style="fill:${col}">${esc(name)}</text>`; });
+  return s + '</svg>';
+}
+function minigrid(rows, rgb) {
+  return `<div style="display:grid;gap:4px">${rows.map(([n,v]) => { const m = Math.max(...v);
+    return `<div style="display:grid;grid-template-columns:72px repeat(11,minmax(0,1fr));gap:3px;align-items:center"><span style="font-size:13px">${n}</span>${v.map((x,i)=>`<span title="${n}, ${MON[i]}: ${x}" style="height:16px;border-radius:2px;background:rgba(${rgb},${(0.05+0.95*x/m).toFixed(2)})"></span>`).join('')}</div>`; }).join('')}
+    <div style="display:grid;grid-template-columns:72px repeat(11,minmax(0,1fr));gap:3px" aria-hidden="true"><span></span>${MON.map(m=>`<span class="mono" style="font-size:10px;text-align:center;color:var(--dim)">${m[0]}</span>`).join('')}</div></div>`;
+}
+const who = s => s === 'member' ? 'Anonymous' : s;
+function hbars(opts) {
+  const mx = Math.max(...opts.map(o=>o[1]));
+  return opts.map(([l,n]) => `<div class="pb${n===mx?' top':''}"><span>${esc(l)}</span><span><span class="t" style="width:${Math.max(1,n/mx*100)}%"></span></span><b>${n}</b></div>`).join('');
+}
+const CHARTS = {
+  harness: () => `<span class="eyebrow">Used vs talked about</span>${stacked([['3 Feb',[25,5,10,15]],['27 Apr',[14,16,2,0]],['26 Jul',[28,17,12,13]],['29 Aug',[63,28,12,11]]],['Claude Code','Codex','Cursor','Other'],['#FFC533','#3D6BFF','#F3EFE6','#5C5C58'])}
+     <p class="mono" style="margin:14px 0 8px">Votes in four "what do you use?" polls (the July option read "Claude"). Codex led only in April, yet from April on it was mentioned more than Claude Code every month. Codex mentions:</p>
+     ${bars([9,19,3,22,37,27,11,29,39,13,7],{aria:'Monthly messages mentioning Codex'})}`,
+  tokens: () => `<span class="eyebrow">Messages about token cost, by month</span>${bars([13,22,13,29,34,47,18,20,39,14,16],{aria:'Monthly messages about token cost'})}
+     <div style="margin-top:18px"><span class="mono">Poll · 14 Jul · would you pay $1k a month for unlimited?</span><div style="margin-top:8px">${hbars([['No way',14],['Yes',5],['$500 at most',4]])}</div></div>`,
+  evals: () => `<span class="eyebrow">Public leaderboards vs our own evals</span>${lines([['public',[5,3,1,4,9,5,3,1,3,2,1],'#F3EFE6'],['our own',[2,3,0,9,8,5,1,2,6,0,1],'#FFC533']])}
+     <p class="mono" style="margin:10px 0 0">Messages per month naming a public benchmark (SWE-bench, METR, Artificial Analysis and others) vs messages about members' own evals.</p>`,
+  open: () => `<span class="eyebrow">Which open family was talked about, when</span>${minigrid([['Kimi',[15,7,3,6,9,1,3,5,6,5,2]],['GLM',[3,8,5,5,1,10,4,6,9,7,3]],['DeepSeek',[8,10,2,13,6,1,3,13,8,3,3]],['Qwen',[6,8,1,6,5,0,0,7,3,6,4]],['MiMo',[0,0,1,0,2,2,0,0,3,4,0]]],'61,107,255')}
+     <div style="margin-top:18px"><span class="mono">Poll · 6 Oct · use open models more than closed ones?</span><div style="margin-top:8px">${hbars([['No',9],['Yes',0]])}</div></div>`,
+  agents: () => `<span class="eyebrow">Three agent stories, three peaks</span>${lines([['OpenClaw',[26,22,4,14,3,2,1,3,2,0,5],'#F3EFE6'],['Hermes',[0,0,1,6,9,12,4,10,4,0,0],'#8A8A85'],['computer use',[3,2,2,1,2,0,0,4,17,4,2],'#FFC533']])}
+     <p class="mono" style="margin:10px 0 0">Messages per month naming OpenClaw (and its earlier names), Hermes Agent, and computer or browser use.</p>`,
+  maths: () => `<span class="eyebrow">Maths claims vs verifiability talk</span>${lines([['verifiability',[0,1,0,0,6,4,0,1,0,0,4],'#F3EFE6'],['maths claims',[0,0,0,0,0,0,0,1,11,1,2],'#FFC533']])}
+     <p class="mono" style="margin:10px 0 0">The argument about what can be checked came first; the claims arrived in September with Navier–Stokes.</p>`
+};
+
+/* threads */
+const ORDER = ['harness','tokens','evals','open','agents','maths'];
+const fmtDate = s => { const [y,m,d] = s.split('-'); return +d+' '+MON[+m-1]; };
+function renderThreads(){
+  const list = ORDER.map(s => (ESSAYS||[]).find(e => e.slug === s)).filter(Boolean);
+  list.forEach(e => THREAD_NAME[e.slug] = e.title);
+  renderTopics();
+  $('threadtabs').innerHTML = list.map((e,i) => `<button class="ttab" type="button" role="tab" data-t="${e.slug}" aria-controls="t-${e.slug}" aria-selected="${i===0}"><b>${String(i+1).padStart(2,'0')}</b>${esc(TNAME[e.slug])}</button>`).join('');
+  $('threads').innerHTML = list.map((e,i) => `
+  <article class="thread" id="t-${e.slug}" role="tabpanel"${i ? ' hidden' : ''}>
+    <div class="text">
+      <div class="eyebrow">Thread ${i+1} of ${list.length}</div>
+      <h3 style="margin-top:10px">${esc(e.title)}</h3>
+      <p class="dek">${esc(e.dek)}</p>
+      ${e.body.map(p => `<p>${esc(p)}</p>`).join('')}
+      ${e.disagreement ? `<div class="split"><span class="eyebrow">Where we split</span>${esc(e.disagreement)}</div>` : ''}
+      ${e.moments && e.moments.length ? `<ul class="moments">${e.moments.map(m => `<li><span class="mono">${fmtDate(m.date)}</span><span>${esc(m.what)}</span></li>`).join('')}</ul>` : ''}
+    </div>
+    <div class="aside">
+      ${CHARTS[e.slug] ? `<div class="card chart">${CHARTS[e.slug]()}</div>` : ''}
+      ${(e.quotes||[]).slice(0,2).map(q => `<div class="card quote"><blockquote>“${esc(q.text)}”</blockquote><div class="who">${esc(q.sender)}<span>${esc(q.group.toLowerCase())} · ${fmtDate(q.date)}</span></div></div>`).join('')}
+      ${e.links && e.links.length ? `<div class="card"><span class="eyebrow">Shared in this thread</span><ul class="links">${e.links.slice(0,5).map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)}</a><span class="mono">${esc(who(l.sender))} · ${fmtDate(l.date)}</span></li>`).join('')}</ul></div>` : ''}
+    </div>
+    <div class="nextrow">${i < list.length-1
+      ? `<a class="btn" href="#t-${list[i+1].slug}">Next thread: ${esc(TNAME[list[i+1].slug])} →</a>`
+      : `<a class="btn" href="#reading">Next: the reading list →</a>`}</div>
+  </article>`).join('');
+}
+const TNAME = {harness:'The harness year',tokens:'Token economics',evals:'Evals',open:'Open weights',agents:'Agents',maths:'Maths'};
+renderThreads();
+
+/* tabs: one section at a time, chosen by the address's #name so a tab can be linked */
+const PANELS = ['technical','models','reading','votes','people'];
+function showThread(slug) {
+  document.querySelectorAll('#threads .thread').forEach(a => a.hidden = a.id !== 't-' + slug);
+  document.querySelectorAll('#threadtabs .ttab').forEach(b => b.setAttribute('aria-selected', b.dataset.t === slug));
+}
+function showPanel(id) {
+  PANELS.forEach(p => $(p).hidden = p !== id);
+  document.querySelectorAll('#tabs .tab').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === id));
+  const bar = document.querySelector('#tabs .wrap'), on = bar.querySelector(`[data-tab="${id}"]`);   // keep the chosen tab in view on narrow screens
+  if (on.offsetLeft < bar.scrollLeft || on.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = on.offsetLeft - 16;
+}
+function route(scroll) {
+  let h = decodeURIComponent(location.hash.slice(1)), thread = null;
+  if (h.startsWith('t-')) { thread = h.slice(2); h = 'technical'; }
+  if (!PANELS.includes(h)) { if (!document.querySelector('#tabs .tab[aria-selected="true"]')) showPanel('technical'); return; }
+  showPanel(h);
+  if (thread) showThread(thread);
+  if (scroll) (thread ? $('threadtabs') : $(h)).scrollIntoView({behavior: still ? 'auto' : 'smooth', block: 'start'});
+}
+document.querySelectorAll('#threadtabs .ttab').forEach(b => b.addEventListener('click', () => {
+  if (location.hash === '#t-' + b.dataset.t) route(true); else location.hash = 't-' + b.dataset.t; }));
+document.querySelectorAll('#tabs .tab').forEach(t => t.addEventListener('click', e => {
+  if (location.hash === '#' + t.dataset.tab) { e.preventDefault(); route(true); } }));
+addEventListener('hashchange', () => route(true));
+route(false);
+
+/* reading list */
+$('readlist').innerHTML = (READING||[]).map((r,i) => `<a class="ri" href="${esc(r.url)}" target="_blank" rel="noopener"><span class="n">${String(i+1).padStart(2,'0')}</span><span><b>${esc(r.title)}</b><p><span class="kind">${esc(r.kind)}</span>${esc(r.why)}</p><span class="mono">${esc(who(r.sender))} · ${esc((r.group||'').toLowerCase())} · ${fmtDate(r.date)}</span></span></a>`).join('');
+
+/* polls */
+const POLLS = [
+ ['Models · 18 Nov','What models are people using and liking the most?',[['Opus 5.5',21],['Sonnet 5.5',6],['Fable 5.2',5],['Sol 6.1 / 6.2',3]]],
+ ['Engineering · 16 May','What do you use in production for LLM agents?',[['LangGraph',15],['OpenAI Responses API',9],['Other framework',7],['Claude Agent SDK',6],['Custom wrapper',5]]],
+ ['Vibe coding · 29 Aug','Which coding agent do you use most?',[['Claude Code',63],['Codex',28],['Cursor',12],['Everything else',11]]],
+ ['Vibe coding · 14 Jul','Would you pay for a $1k a month unlimited plan?',[['No way',14],['Yes',5],['$500 at most',4]]],
+ ['Models · 6 Oct','Who here uses open models more than closed models?',[['No',9],['Yes',0]]],
+ ['Gossip · 26 Feb','How do you feel about LLMs and your career as an engineer?',[['Neutral',12],['Somewhat pessimistic',4],['Unsure',3],['Very optimistic',2],['Slightly optimistic',2]]]];
+$('polls').innerHTML = POLLS.map(([m,q,o]) => `<div class="card poll"><span class="eyebrow">${m}</span><h4>${q}</h4>${hbars(o)}</div>`).join('');
+
+const P = [
+ ['“In 2025 we went from $20->$100. We will reach $500 by end of 2026.”','Pratik Bhavsar, 15 Jan','hit','OpenAI announced a $500 a month tier at DevDay on 29 September.'],
+ ['“I have a feeling claude will win back coding market again.”','Ankur Bohra, 19 Sep','hit','Opus 5.5 shipped three days later and topped both autumn polls.'],
+ ['The “p_pop” call: a big lab goes to firesale this year.','Pratik Bhavsar, all year','miss','Self-graded on 19 November: “I got it wrong.” The candidates raised more money instead.'],
+ ['“Hermes agent has won and I predict Nous will be acquired by Nvidia.”','Pratik Bhavsar, 29 Jun','miss','Nvidia did go shopping for open-source AI. It agreed to buy Hugging Face.'],
+ ['“By jan 2027, we will cancel claude in favor of something chinese.”','Pratik Bhavsar, 28 Jan','open','One month left. In November, Opus 5.5 took 21 of the votes for favourite model.'],
+ ['“My p(autonomous coding) for 2026 is 90%+”','Nico Escudero, 23 Jan','open','Depends who you ask, which was the argument all year.'],
+ ['“We started 2026 with claude and will end up with an aggregator.”','Pratik Bhavsar, 7 Apr','open','Routers and multi-model loops are common now. The Claude subscription is still there.']];
+const LBL = {hit:'held',miss:'missed',open:'open'};
+$('preds').innerHTML = P.map(([q,w,s,n]) => `<tr><td class="q">${q}<small>${w}</small></td><td><span class="st ${s}">${LBL[s]}</span></td><td>${n}</td></tr>`).join('');
+
+const WORLD = [['4 Feb','The software sell-off: India’s Nifty IT index falls 5.87% in a day.'],['27 Feb','The Pentagon designates Anthropic a supply-chain risk; OpenAI signs its own deal that night.'],['31 Mar','Claude Code’s source leaks through an npm source map.'],['12 Jun','Export controls land on Fable 5 and Mythos 5. Anthropic switches both off for everyone until 1 July.'],['14 Aug','SpaceX closes its $60 billion all-stock purchase of Cursor.'],['3 Sep','Nvidia agrees to buy Hugging Face for $12.93 billion.'],['8 Sep','OpenAI claims a blow-up result for the forced Navier–Stokes equations. Still disputed.'],['26 Oct','OpenAI and Anthropic both claim the Exponential Time Hypothesis is false, on the same day.'],['19 Nov','Anthropic lists on Nasdaq, priced at $83.'],['20 Nov','A Lean proof of the Riemann hypothesis is posted and formally checked. Mathematicians are still reading it.']];
+$('world').innerHTML = WORLD.map(([d,t]) => `<div><span class="mono">${d}</span><span>${t}</span></div>`).join('');
+
+// [name or null while unknown, messages, groups posted in, true if the name is matched but not yet confirmed]
+const TOP = [['Nico Escudero',1734,5],['Pratik Bhavsar',1494,5],['Ankur Bohra',1327,5],['R',297,4],['Ravi Theja',290,5],
+  ['Shailen',265,5],['Dr. Suvrankar Datta',202,4],['Atharv Jairath',158,4],['AK',144,4],['Anonymous',143,3]];
+$('top10').innerHTML = TOP.map(([n,m,g,tbc],i) => `<li><span class="r">${String(i+1).padStart(2,'0')}</span>
+  <span class="nm${n?'':' tbd'}">${n ? esc(n) : 'Name to come'}${tbc ? '<small>to confirm</small>' : ''}<span class="mono">${g} group${g>1?'s':''}</span></span>
+  <span class="n">${fmt(m)}</span><span class="bar"><span style="width:${(m/TOP[0][1]*100).toFixed(1)}%"></span></span></li>`).join('');
+const AW = [
+ ['The token counter','Pratik Bhavsar','Built Token Meter, ran the most polls (7) and shared the most links (214). Renamed on 16 October: “He is no longer the eval guy, he is now officially a token counter.”'],
+ ['The serial switcher','Ankur Bohra','Codex, then Grok 4.5, then DeepSeek on Pi, then Cursor cloud agents. Tried everything first so the rest of us did not have to.'],
+ ['The long run','Nico Escudero','Most messages of the year (1,734), one agent run of 137,031 seconds, and the group’s most persistent Anthropic bull.'],
+ ['The reviver','Dr. Suvrankar Datta','Asked “Should we revive this group?” in March, started posting papers, and released Radiology’s Last Exam 2.0 in July.'],
+ ['The long read','Shailen Maxpool','The longest average message among regulars (25 words) and the third-most links shared (82).'],
+ ['Everywhere at once','Ten people','Posted in all five groups this year: Ankit Kumar, Ankur Bohra, Avi, Behrooz, Nico Escudero, Pratik Bhavsar, Ravi Theja, Shailen, Sumedh Khodke and Tushar.']];
+$('awards').innerHTML = AW.map(([t,w,p]) => `<div class="card"><span class="eyebrow">Award</span><h4>${t}</h4><p class="to">${w}</p><p>${p}</p></div>`).join('');
+const BU = [['Token Meter','Pratik Bhavsar','A live cost meter for coding agents, in your menu bar. Launched in July.'],['Radiology’s Last Exam 2.0','Dr. Suvrankar Datta','A benchmark where radiologists still beat every model.'],['tacit.sh','Ketan Khairnar','A desktop app for sharing coding-agent sessions across a team, built almost entirely with chained skills.'],['Parlant','Yam','Platform launch in November.'],['claude-swarm-board','sumanth balaji','A Claude Code skill for agent swarms, shared in November.'],['x-feed-filter','Ankur Bohra','A filter for your X feed.']];
+$('built').innerHTML = BU.map(([t,w,p]) => `<div class="card"><h4>${t}</h4><p class="to">${w}</p><p>${p}</p></div>`).join('');
+const LN = [
+ ['“We are just brokers of Claude code. Our job is to make everyone believe Claude would not work without us.”','Pratik Bhavsar','17 Jan'],
+ ['“It bought 10 kgs of rice and another 10kgs of onion (i asked for 1 of each).”','Nico Escudero, on letting an agent do the groceries','10 Feb'],
+ ['“If your AI is underperforming, its a skill issue. If your AI is outperforming, its a skill issue. There is no way out.”','Pratik Bhavsar','19 May'],
+ ['“Fable came out and got banned and there’s something called loop engineering, and elon became a trillionaire. And all this was 1 2 week”','Ankit Kumar, back from a trip','16 Jun'],
+ ['“Limit driven development”','Pratik Bhavsar','12 Aug'],
+ ['“OAI sent sol to kill opus. Ant sent Opus to kill astra.” “You forgot that both sent them to kill our jobs”','Nico Escudero and Ravi Theja','22 Sep'],
+ ['“/goal make me a millionaire and the next day you’re on the hit list of CIA… Because you didn’t give right constraints.”','Behrooz','5 Jun'],
+ ['“I handed over my portfolio to AI and I see some big numbers! They’re all in red for some reason tho”','Hardik','8 Sep']];
+$('lines').innerHTML = LN.map(([q,w,d]) => `<div class="card"><blockquote>${q}</blockquote><div class="who">${w}<span>${d}</span></div></div>`).join('');
+</script>
+
 </body>
-
 </html>
