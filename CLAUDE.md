@@ -10,7 +10,12 @@ Update project structure as the website changes.
 ├── README.md                     # Project documentation
 ├── CLAUDE.md                     # Project memory and instructions
 ├── CNAME                         # Custom domain configuration
-├── index.html                    # Main landing page with navigation cards
+├── index.html                    # Homepage: 2026 Year in Review (built from the maxpool-2026 project; edit the source there)
+├── resources.html                # Former homepage: navigation cards for guides, papers and careers
+├── year-in-review/
+│   ├── 2025.html                # 2025 Year in Review
+│   ├── 2026.html                # Redirects to the homepage
+│   └── 2026/media/              # Film, 3D loops, posters, lab tokens and share image for the homepage
 ├── agent/
 │   └── index.html               # AI Agent Reliability Techniques guide
 ├── rag/
