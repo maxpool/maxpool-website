@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#0F0D0B;font-family:"Avenir Next";color:#A89A8C;width:1600px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px}
+.card{background:#161412;border:1px solid #3D3631;height:300px;position:relative;display:flex;align-items:center;justify-content:center}
+.lab{position:absolute;left:16px;top:12px;font:600 15px Menlo;letter-spacing:.04em;color:#A89A8C}
+.fav{position:absolute;right:16px;bottom:14px;display:flex;gap:14px;align-items:flex-end}
+.fav svg{display:block}
+.wm{font-family:"Futura";font-weight:700;font-size:96px;letter-spacing:-.02em;fill:#F5EDE3}
+.wm2{font-family:"Avenir Next";font-weight:700;font-size:96px;letter-spacing:-.03em;fill:#F5EDE3}
+.o{fill:#FF7A4D}
+</style></head><body><div class="grid">
+
+<!-- marks defined once -->
+<svg width="0" height="0" style="position:absolute"><defs>
+ <symbol id="win" viewBox="0 0 64 64"><rect x="5" y="5" width="54" height="54" fill="none" stroke="#F5EDE3" stroke-width="8"/><rect x="34" y="14" width="16" height="16" fill="#FF7A4D"/></symbol>
+ <symbol id="winc" viewBox="0 0 64 64"><rect x="5" y="5" width="54" height="54" fill="none" stroke="#F5EDE3" stroke-width="8"/><rect x="34" y="14" width="16" height="16" fill="#F5EDE3"/></symbol>
+ <symbol id="grid" viewBox="0 0 64 64"><rect x="4" y="4" width="25" height="25" fill="none" stroke="#F5EDE3" stroke-width="5"/><rect x="4" y="35" width="25" height="25" fill="none" stroke="#F5EDE3" stroke-width="5"/><rect x="35" y="35" width="25" height="25" fill="none" stroke="#F5EDE3" stroke-width="5"/><rect x="32.5" y="1.5" width="30" height="30" fill="#FF7A4D"/></symbol>
+ <symbol id="xwin" viewBox="0 0 64 64"><rect x="5" y="5" width="54" height="54" fill="none" stroke="#F5EDE3" stroke-width="7"/><path d="M20 20 L44 44" stroke="#FF7A4D" stroke-width="9" stroke-linecap="square"/><path d="M44 20 L20 44" stroke="#FF7A4D" stroke-width="5" stroke-linecap="square"/></symbol>
+ <symbol id="corn" viewBox="0 0 64 64"><g fill="none" stroke="#F5EDE3" stroke-width="7" stroke-linecap="square"><path d="M6 22V6H22"/><path d="M42 6H58V22"/><path d="M58 42V58H42"/><path d="M22 58H6V42"/></g><rect x="33" y="15" width="16" height="16" fill="#FF7A4D"/></symbol>
+</defs></svg>
+
+<div class="card"><span class="lab">S1 · WINDOW</span>
+ <svg width="640" height="140" viewBox="0 0 640 140"><use href="#win" x="0" y="18" width="104" height="104"/><text class="wm" x="132" y="104">maxpool</text></svg>
+ <div class="fav"><svg width="16" height="16"><use href="#win"/></svg><svg width="32" height="32"><use href="#win"/></svg><svg width="48" height="48"><use href="#win"/></svg></div></div>
+
+<div class="card"><span class="lab">S2 · WINDOW + ORANGE X</span>
+ <svg width="640" height="140" viewBox="0 0 640 140"><use href="#winc" x="0" y="18" width="104" height="104"/><text class="wm" x="132" y="104">ma<tspan class="o">x</tspan>pool</text></svg>
+ <div class="fav"><svg width="16" height="16"><use href="#winc"/></svg><svg width="32" height="32"><use href="#winc"/></svg><svg width="48" height="48"><use href="#winc"/></svg></div></div>
+
+<div class="card"><span class="lab">S3 · X IN A WINDOW</span>
+ <svg width="640" height="140" viewBox="0 0 640 140"><use href="#xwin" x="0" y="18" width="104" height="104"/><text class="wm" x="132" y="104">maxpool</text></svg>
+ <div class="fav"><svg width="16" height="16"><use href="#xwin"/></svg><svg width="32" height="32"><use href="#xwin"/></svg><svg width="48" height="48"><use href="#xwin"/></svg></div></div>
+
+<div class="card"><span class="lab">S4 · WORDMARK, ORANGE X</span>
+ <svg width="560" height="140" viewBox="0 0 560 140"><text class="wm2" x="20" y="100">ma<tspan class="o">x</tspan>pool</text></svg></div>
+
+<div class="card"><span class="lab">S5 · 2×2 POOL, MAX CELL</span>
+ <svg width="640" height="140" viewBox="0 0 640 140"><use href="#grid" x="0" y="18" width="104" height="104"/><text class="wm" x="132" y="104">maxpool</text></svg>
+ <div class="fav"><svg width="16" height="16"><use href="#grid"/></svg><svg width="32" height="32"><use href="#grid"/></svg><svg width="48" height="48"><use href="#grid"/></svg></div></div>
+
+<div class="card"><span class="lab">S6 · VIEWFINDER</span>
+ <svg width="640" height="140" viewBox="0 0 640 140"><use href="#corn" x="0" y="18" width="104" height="104"/><text class="wm" x="132" y="104">maxpool</text></svg>
+ <div class="fav"><svg width="16" height="16"><use href="#corn"/></svg><svg width="32" height="32"><use href="#corn"/></svg><svg width="48" height="48"><use href="#corn"/></svg></div></div>
+
+</div></body></html>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Maxpool">
+  <!-- Maxpool mark: a pooling window holding one heat-orange M. The M's V reaches the baseline: many inputs, one strongest output. -->
+  <rect width="64" height="64" fill="#161412"/>
+  <rect x="4.5" y="4.5" width="55" height="55" fill="none" stroke="#F5EDE3" stroke-width="7"/>
+  <path fill="#FF7A4D" d="M14.6 48.24V15.76h8.58L32 35.02l8.82-19.26h8.58v32.48h-8.35V31.07l-6.27 17.17h-5.56l-6.27-17.17v17.17z"/>
+</svg>
