@@ -12,6 +12,7 @@ Update project structure as the website changes.
 ├── CNAME                         # Custom domain configuration
 ├── index.html                    # Homepage: big headline, dithered heat calendar of 2026 (real daily message counts), year-in-review card, guides, heat-orange join band
 ├── images/maxpool-mark.svg       # Maxpool mark: a cream pooling window holding one heat-orange M (also the favicon)
+├── favicon.ico                   # Favicon (16-64px), plus images/favicon-32.png, favicon-512.png, apple-touch-icon.png; made by design/make-favicons.py, linked from every page
 ├── images/maxpool-logo.png       # Full lockup (mark + lowercase "maxpool"), rendered from design/logo-lockup.html
 ├── images/maxpool-avatar.png     # Dithered "heat fill" mark, 1024px, for social avatars (made by design/make-dithered-marks.py)
 ├── images/maxpool-logo-dithered.png # Dithered mark + wordmark lockup, for covers and share images
